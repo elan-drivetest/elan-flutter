@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:battery_plus/battery_plus.dart';
 import 'package:cookie_jar/cookie_jar.dart';
@@ -157,10 +158,7 @@ class LocationServiceHandler extends TaskHandler {
     await _positionSub?.cancel();
     try {
       _positionSub = Geolocator.getPositionStream(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          distanceFilter: LocationTrackingPolicy.distanceFilterMetres,
-        ),
+        locationSettings: _displacementSettings(),
       ).listen(
         (position) => _capture(position: position),
         onError: (Object e) => AppLog.d('📍 position stream error: $e'),
@@ -169,6 +167,29 @@ class LocationServiceHandler extends TaskHandler {
       // Not fatal — the periodic tick still samples, just more coarsely.
       AppLog.d('📍 could not start displacement stream: $e');
     }
+  }
+
+  /// iOS suspends the app shortly after it is backgrounded unless a
+  /// CLLocationManager is running with `allowsBackgroundLocationUpdates`.
+  /// Plain [LocationSettings] leaves that flag off, so on iOS the ride would
+  /// stop being tracked as soon as the screen locks. [AppleSettings] turns it
+  /// on (backed by the `location` UIBackgroundMode in Info.plist) and shows
+  /// the blue status-bar indicator so the instructor can see tracking is on.
+  LocationSettings _displacementSettings() {
+    if (Platform.isIOS) {
+      return AppleSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: LocationTrackingPolicy.distanceFilterMetres,
+        activityType: ActivityType.automotiveNavigation,
+        pauseLocationUpdatesAutomatically: false,
+        allowBackgroundLocationUpdates: true,
+        showBackgroundLocationIndicator: true,
+      );
+    }
+    return const LocationSettings(
+      accuracy: LocationAccuracy.high,
+      distanceFilter: LocationTrackingPolicy.distanceFilterMetres,
+    );
   }
 
   @override

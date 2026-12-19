@@ -2,34 +2,27 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-   <key>BGTaskSchedulerPermittedIdentifiers</key>
-    <array>
-        <string>hrtrace-periodic-task</string>
-        <string>be.tramckrijte.workmanagerExample.taskId</string>
-        <string>be.tramckrijte.workmanagerExample.simpleTask</string>
-        <string>be.tramckrijte.workmanagerExample.rescheduledTask</string>
-        <string>be.tramckrijte.workmanagerExample.failedTask</string>
-        <string>be.tramckrijte.workmanagerExample.simpleDelayedTask</string>
-        <string>be.tramckrijte.workmanagerExample.simplePeriodicTask</string>
-        <string>be.tramckrijte.workmanagerExample.simplePeriodic1HourTask</string>
-        <string>be.tramckrijte.workmanagerExample.iOSBackgroundAppRefresh</string>
-        <string>be.tramckrijte.workmanagerExample.iOSBackgroundProcessingTask</string>
-    </array>
-    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-    <string>Application requires user’s location for better user experience.</string>
-    <key>NSLocationAlwaysUsageDescription</key>
-    <string>Allow access to location when in the background for checking your field visits after check-in. </string>
-    <key>NSLocationWhenInUseUsageDescription</key>
-    <string>Allow access to location for verifying check-in and check-out location.</string>
-    <key>BGTaskSchedulerPermittedIdentifiers</key>
-    <array>
-        <string>com.pravera.flutter_foreground_task.refresh</string>
-    </array>
-    <key>UIBackgroundModes</key>
-    <array>
-        <string>fetch</string>
-        <string>location</string>
-    </array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Elan Instructor uses your location to show where you are on the map and, during a road-test ride you have started, to send your position to Elan for live ride tracking and to record the distance you drive. For example, your route is shown on the map, and the driving distance your pay is based on is calculated from these points.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>While a road-test ride you started is in progress, Elan Instructor keeps recording your location when the app is in the background or your screen is locked, so Elan can track the ride live and every kilometre you drive is counted toward your pay. For example, if you lock your phone while driving to the test centre, the ride is still tracked. Tracking stops when you end the ride.</string>
+	<key>NSLocationAlwaysUsageDescription</key>
+	<string>While a road-test ride you started is in progress, Elan Instructor keeps recording your location when the app is in the background or your screen is locked, so Elan can track the ride live and every kilometre you drive is counted toward your pay. For example, if you lock your phone while driving to the test centre, the ride is still tracked. Tracking stops when you end the ride.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<!-- flutter_foreground_task registers this BGTask identifier on every launch;
+	     it must be listed here or BGTaskScheduler throws at startup. -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.pravera.flutter_foreground_task.refresh</string>
+	</array>
+	<!-- fetch: flutter_foreground_task background refresh.
+	     location: ride tracking continues with the screen locked (AppleSettings in location_service_handler.dart). -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>location</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -59,13 +52,6 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
-	</array>
-	<key>UISupportedInterfaceOrientations~ipad</key>
-	<array>
-		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>

@@ -1,4 +1,5 @@
 import 'package:elan/core/cache/cache_manager_impl.dart';
+import 'package:elan/core/location_permission_policy.dart';
 import 'package:elan/core/styles.dart';
 import 'package:elan/injection.dart';
 import 'package:flutter/material.dart';
@@ -57,41 +58,11 @@ class LocationDisclosurePage extends StatelessWidget {
                 Text('Location use during rides',
                     style: sansMedium24(color: Colors.black)),
                 const SizedBox(height: 16),
-                const Expanded(
+                Expanded(
                   child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _Para(
-                          'Elan Instructor collects location data to track '
-                          'your rides, show your route, and record the '
-                          'driving distance your pay is based on, even when '
-                          'the app is closed or not in use.',
-                          bold: true,
-                        ),
-                        _Bullet('In the background, location is collected '
-                            'only while a ride you started is in progress, '
-                            'and tracking stops when you stop the ride.'),
-                        _Bullet('While you are using the app, your location '
-                            'is also used to show your position and the '
-                            'route on maps.'),
-                        _Bullet('What is collected: precise location, speed, '
-                            'heading, altitude and battery level, with the '
-                            'time of each point.'),
-                        _Bullet('How it is used: live ride tracking, your '
-                            'route on the map, ride distance and pay records, '
-                            'and resolving customer or payment disputes.'),
-                        _Bullet('It is sent to Elan, is not sold, and is not '
-                            'used for advertising.'),
-                        _Bullet('A notification is shown the whole time '
-                            'tracking is active.'),
-                        _Para(
-                          'On the next screens, choose "Allow all the time" '
-                          'so tracking continues when your screen is off. You '
-                          'can change this anytime in your device settings.',
-                        ),
-                      ],
-                    ),
+                    child: LocationPermissionPolicy.current.isIOS
+                        ? const _IosDisclosure()
+                        : const _AndroidDisclosure(),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -121,6 +92,82 @@ class LocationDisclosurePage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Google Play's prominent disclosure. Unchanged from the Play release.
+class _AndroidDisclosure extends StatelessWidget {
+  const _AndroidDisclosure();
+
+  @override
+  Widget build(BuildContext context) => const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Para(
+            'Elan Instructor collects location data to track '
+            'your rides, show your route, and record the '
+            'driving distance your pay is based on, even when '
+            'the app is closed or not in use.',
+            bold: true,
+          ),
+          _Bullet('In the background, location is collected '
+              'only while a ride you started is in progress, '
+              'and tracking stops when you stop the ride.'),
+          _Bullet('While you are using the app, your location '
+              'is also used to show your position and the '
+              'route on maps.'),
+          _Bullet('What is collected: precise location, speed, '
+              'heading, altitude and battery level, with the '
+              'time of each point.'),
+          _Bullet('How it is used: live ride tracking, your '
+              'route on the map, ride distance and pay records, '
+              'and resolving customer or payment disputes.'),
+          _Bullet('It is sent to Elan, is not sold, and is not '
+              'used for advertising.'),
+          _Bullet('A notification is shown the whole time '
+              'tracking is active.'),
+          _Para(
+            'On the next screens, choose "Allow all the time" '
+            'so tracking continues when your screen is off. You '
+            'can change this anytime in your device settings.',
+          ),
+        ],
+      );
+}
+
+/// iOS: When-In-Use is enough (see `LocationPermissionPolicy`). Tracking keeps
+/// running with the screen locked during an active ride, with the blue
+/// location indicator; there is no tracking notification on iOS.
+class _IosDisclosure extends StatelessWidget {
+  const _IosDisclosure();
+
+  @override
+  Widget build(BuildContext context) => const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Para(
+            'Elan Instructor uses your location to track your rides, show your '
+            'route, and record the driving distance your pay is based on.',
+            bold: true,
+          ),
+          _Bullet('Location is tracked only while a ride you started is in '
+              'progress. It keeps working if you lock your screen or switch '
+              'apps, and your iPhone shows the blue location indicator while '
+              'it does. Tracking stops when you end the ride.'),
+          _Bullet('While you are using the app, your location is also used to '
+              'show your position and the route on maps.'),
+          _Bullet('What is collected: precise location, speed, heading, '
+              'altitude and battery level, with the time of each point.'),
+          _Bullet('How it is used: live ride tracking, your route on the map, '
+              'ride distance and pay records, and resolving customer or '
+              'payment disputes.'),
+          _Bullet('It is sent to Elan, is not sold, and is not used for '
+              'advertising.'),
+          _Para(
+            'On the next screen, choose "Allow While Using App". You can '
+            'change this anytime in Settings.',
+          ),
+        ],
+      );
 }
 
 class _Para extends StatelessWidget {

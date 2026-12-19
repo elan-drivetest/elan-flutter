@@ -1,3 +1,4 @@
+import 'package:elan/core/location_permission_policy.dart';
 import 'package:elan/core/instructor_pay.dart';
 import 'package:elan/core/booking_time.dart';
 import 'dart:async';
@@ -372,9 +373,13 @@ class _DashboardPageState extends State<DashboardPage> {
                             cancel: () {
                               Navigator.of(context).pop(false);
                             },
-                            title: "Background Permission Needed",
+                            title: LocationPermissionPolicy.current
+                                .settingsDialogTitle(
+                                    "Background Permission Needed"),
                             description: state.errorMessage ??
-                                "To track your rides properly, please allow location access all the time in your device settings.",
+                                LocationPermissionPolicy.current
+                                    .settingsDialogMessage(
+                                        "To track your rides properly, please allow location access all the time in your device settings."),
                             bTitle: "Open App Settings",
                           );
                         },
@@ -1026,12 +1031,16 @@ class _DashboardPageState extends State<DashboardPage> {
                                                     Navigator.of(dContext)
                                                         .pop(false);
                                                   },
-                                                  title:
-                                                      "Background Location Permission Needed",
-                                                  description: state
-                                                          .errorResponse
-                                                          ?.message ??
-                                                      "",
+                                                  title: LocationPermissionPolicy
+                                                      .current
+                                                      .settingsDialogTitle(
+                                                          "Background Location Permission Needed"),
+                                                  description: LocationPermissionPolicy
+                                                      .current
+                                                      .settingsDialogMessage(
+                                                          state.errorResponse
+                                                                  ?.message ??
+                                                              ""),
                                                   bTitle: "Settings",
                                                 );
                                               },

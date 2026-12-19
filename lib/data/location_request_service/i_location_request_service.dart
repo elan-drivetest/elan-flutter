@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:dartz/dartz.dart';
+import 'package:elan/core/location_permission_policy.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:injectable/injectable.dart';
@@ -90,15 +91,17 @@ class ILocationRequestService implements LocationRequestService {
   @override
   Future<bool> hasBackgroundPermission() async {
     final permission = await Geolocator.checkPermission();
-    return permission == LocationPermission.always;
+    return LocationPermissionPolicy.current.allowsTracking(permission);
   }
 
   @override
   Future<bool> requestBackgroundPermission() async {
     try {
+      final policy = LocationPermissionPolicy.current;
       final current = await Geolocator.checkPermission();
 
-      if (current == LocationPermission.always) return true;
+      // Android: only `always`. iOS: `whileInUse` is enough (see policy).
+      if (policy.allowsTracking(current)) return true;
 
       if (Platform.isAndroid) {
         /// Android: must request in 2 steps for Android 11+
@@ -113,9 +116,10 @@ class ILocationRequestService implements LocationRequestService {
         return false;
       }
 
-      /// iOS: Home-screen reopen sometimes triggers Always prompt automatically
+      /// iOS: prompts for While Using the App when not yet decided; after a
+      /// denial iOS shows nothing and the caller sends the user to Settings.
       final perm = await Geolocator.requestPermission();
-      return perm == LocationPermission.always;
+      return policy.allowsTracking(perm);
     } catch (_) {
       return false;
     }

@@ -4,6 +4,7 @@ import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:dartz/dartz.dart';
 import 'package:elan/core/cache/cache_manager_impl.dart';
+import 'package:elan/core/location_permission_policy.dart';
 import 'package:elan/data/location_request_service/location_request_service.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:injectable/injectable.dart';
@@ -121,10 +122,13 @@ class LocationBloc extends Bloc<LocationEvent, LocationState> {
       status: LocationStatus.loading,
     ));
 
+    final policy = LocationPermissionPolicy.current;
     try {
-      // Step 1: Check and request notification permission
-      final notify =
-          await _locationRequestService.checkNotificationPermission();
+      // Step 1: Check and request notification permission. Android only: iOS
+      // shows no tracking notification, so it must not gate tracking.
+      final notify = policy.needsNotificationPermission
+          ? await _locationRequestService.checkNotificationPermission()
+          : NotificationPermission.granted;
       if (notify != NotificationPermission.granted) {
         final requested =
             await _locationRequestService.requestNotificationPermission();
@@ -148,8 +152,10 @@ class LocationBloc extends Bloc<LocationEvent, LocationState> {
           permission = await _locationRequestService.requestPermission();
         }
         
-        // If we have foreground permission, request background permission
-        if (permission == LocationPermission.whileInUse) {
+        // If we have foreground permission, request background permission.
+        // On iOS whileInUse already allows tracking, so neither branch runs.
+        if (permission == LocationPermission.whileInUse &&
+            !policy.allowsTracking(permission)) {
           final backgroundGranted = await _locationRequestService.requestBackgroundPermission();
           if (!backgroundGranted) {
             emit(state.copyWith(
@@ -158,10 +164,11 @@ class LocationBloc extends Bloc<LocationEvent, LocationState> {
             ));
             return;
           }
-        } else if (permission != LocationPermission.always) {
+        } else if (!policy.allowsTracking(permission)) {
           emit(state.copyWith(
             status: LocationStatus.backgroundPermissionNotGranted,
-            errorMessage: "Location permission is required. Please grant location access first.",
+            errorMessage: policy.settingsDialogMessage(
+                "Location permission is required. Please grant location access first."),
           ));
           return;
         }

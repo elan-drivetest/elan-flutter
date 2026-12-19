@@ -1,0 +1,76 @@
+# Codemagic CI for Elan Instructor (iOS).
+#
+# Before the first run, in Codemagic (Team settings -> Integrations):
+#   1. Add an App Store Connect API key integration named exactly "Elan ASC Key"
+#      (App Store Connect -> Users and Access -> Integrations -> App Store Connect API,
+#      role "App Manager"; upload the .p8, Issuer ID and Key ID).
+#   2. Replace APP_STORE_APP_ID below with the numeric Apple ID of the app record
+#      (App Store Connect -> App -> App Information -> Apple ID).
+#   3. In Team settings -> codemagic.yaml settings -> Code signing identities:
+#      generate (or upload) an Apple Distribution certificate, then fetch an
+#      App Store provisioning profile for com.drivingschool.elan from the Developer
+#      Portal. `ios_signing` below picks these up by bundle id + distribution type,
+#      and `xcode-project use-profiles` writes them (and the Team ID) into the
+#      Xcode project. DEVELOPMENT_TEAM is deliberately not hardcoded in pbxproj.
+# Prerequisites in Apple's portals: App ID com.drivingschool.elan registered under
+# Elan's team, and an app record created in App Store Connect.
+#
+# No secrets live in this file. The app reads no --dart-define values today:
+# the API base URL is a constant in lib/core/endpoints/api_endpoints.dart and
+# the Google Maps key is in ios/Runner/AppDelegate.swift (same as the Play build).
+
+workflows:
+  ios-release:
+    name: iOS release (TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Elan ASC Key
+    environment:
+      # Pinned to the local toolchain (3.44.9, Dart 3.12.2). CLAUDE.md mentions
+      # 3.47.0; confirm which one built Play 1.0.0 (6) and keep them aligned.
+      flutter: 3.44.9
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.drivingschool.elan
+      vars:
+        APP_STORE_APP_ID: "0000000000" # TODO: numeric Apple ID of the app record
+    scripts:
+      - name: Use CocoaPods for plugins
+        # Flutter 3.44 enables Swift Package Manager by default. This project is
+        # set up for CocoaPods (Podfile, file_picker / permission_handler macros),
+        # so keep the build on CocoaPods until it is migrated on purpose.
+        script: flutter config --no-enable-swift-package-manager
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Install pods
+        script: |
+          cd ios
+          pod install --repo-update
+      - name: Set up code signing
+        script: xcode-project use-profiles
+      - name: Build ipa
+        script: |
+          set -e
+          if [ "$APP_STORE_APP_ID" = "0000000000" ]; then
+            echo "APP_STORE_APP_ID is still the placeholder; set it in codemagic.yaml" >&2
+            exit 1
+          fi
+          # Falls back to 0 only when the app has no TestFlight builds yet.
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APP_ID" || echo 0)
+          BUILD_NUMBER=$((LATEST + 1))
+          echo "Building $(grep '^version:' pubspec.yaml) with iOS build number $BUILD_NUMBER"
+          flutter build ipa --release \
+            --build-number="$BUILD_NUMBER" \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - flutter_drive.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false

@@ -1,3 +1,4 @@
+import 'package:elan/core/location_permission_policy.dart';
 import 'dart:async';
 
 import 'package:elan/core/cache/cache_manager_impl.dart';
@@ -201,9 +202,11 @@ class _SplashPageState extends State<SplashPage> {
                   builder: (_) => OpenSettingDialog(
                     open: () => openAppSettings(),
                     cancel: () => Navigator.of(context).pop(false),
-                    title: 'Background Permission Needed',
+                    title: LocationPermissionPolicy.current
+                        .settingsDialogTitle('Background Permission Needed'),
                     description: state.errorMessage ??
-                        'To track your rides properly, please allow location access all the time in your device settings.',
+                        LocationPermissionPolicy.current.settingsDialogMessage(
+                            'To track your rides properly, please allow location access all the time in your device settings.'),
                     bTitle: 'Open App Settings',
                   ),
                 );
