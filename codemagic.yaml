@@ -36,7 +36,7 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.drivingschool.elan
       vars:
-        APP_STORE_APP_ID: "0000000000" # TODO: numeric Apple ID of the app record
+        APP_STORE_APP_ID: "6850368121" # Elan Instructor in App Store Connect
     scripts:
       - name: Use CocoaPods for plugins
         # Flutter 3.44 enables Swift Package Manager by default. This project is
