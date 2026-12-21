@@ -91,8 +91,61 @@ workflows:
       - /tmp/xcodebuild_logs/*.log
       - build/logs/*.log
       - flutter_drive.log
+      # Resolved lock, so it can be committed back to the repo.
+      - ios/Podfile.lock
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # Upload only. The build shows up in TestFlight for internal testers
+        # after processing; submitting for external beta review needs the
+        # Test Information (beta description, contact) filled in first.
+        submit_to_testflight: false
         submit_to_app_store: false
+
+  # Unsigned simulator build for Codemagic App Preview (Quick Launch in the
+  # browser): smoke tests and App Store screenshots without an iPhone.
+  # Flutter only builds Debug for the simulator (Profile/Release are refused:
+  # "... mode is not supported for simulators"). The debug banner is already
+  # off (MaterialApp.debugShowCheckedModeBanner: false), so screenshots are clean.
+  ios-simulator-preview:
+    name: iOS simulator (App Preview)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      flutter: "3.44.9"
+      xcode: "26.6"
+      cocoapods: default
+    scripts:
+      - name: Use CocoaPods for plugins
+        script: flutter config --no-enable-swift-package-manager
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Install pods
+        script: |
+          cd ios
+          pod install --repo-update
+      - name: Build simulator app
+        script: |
+          set -e
+          mkdir -p build/logs
+          set +e
+          set -o pipefail
+          flutter build ios --simulator --debug -v \
+            2>&1 | tee build/logs/flutter_build_ios_simulator.log
+          STATUS=$?
+          set -e
+          if [ "$STATUS" -ne 0 ]; then
+            echo "================ xcodebuild errors ================"
+            grep -nE 'error:|BUILD FAILED|Command .* failed|ld: |Undefined symbol' \
+              build/logs/flutter_build_ios_simulator.log | head -200 || true
+            echo "Full log: build/logs/flutter_build_ios_simulator.log (artifact)"
+            exit "$STATUS"
+          fi
+          test -d build/ios/iphonesimulator/Runner.app
+    artifacts:
+      # App Preview's Quick Launch attaches to this .app artifact (Codemagic
+      # zips the bundle when uploading it).
+      - build/ios/iphonesimulator/Runner.app
+      - build/logs/*.log
+      - /tmp/xcodebuild_logs/*.log
+      - ios/Podfile.lock
