@@ -29,8 +29,14 @@ workflows:
     environment:
       # Pinned to the local toolchain (3.44.9, Dart 3.12.2). CLAUDE.md mentions
       # 3.47.0; confirm which one built Play 1.0.0 (6) and keep them aligned.
-      flutter: 3.44.9
-      xcode: latest
+      flutter: "3.44.9"
+      # Pinned, not `latest`: `latest` resolved to Xcode 27.2 (iOS 27 SDK),
+      # which Flutter 3.44.9 predates and which enforces the UIScene lifecycle
+      # this app has not adopted yet. 26.6 is the final Xcode 26 release
+      # (iOS 26 SDK, which App Store Connect accepts) and matches the toolchain
+      # generation Flutter 3.44 shipped against. Move to 27.x together with a
+      # Flutter upgrade and the UIScene migration.
+      xcode: "26.6"
       cocoapods: default
       ios_signing:
         distribution_type: app_store
@@ -62,12 +68,28 @@ workflows:
           LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APP_ID" || echo 0)
           BUILD_NUMBER=$((LATEST + 1))
           echo "Building $(grep '^version:' pubspec.yaml) with iOS build number $BUILD_NUMBER"
-          flutter build ipa --release \
+          mkdir -p build/logs
+          # -v keeps xcodebuild's own output, which `flutter build` otherwise
+          # swallows. The full log is an artifact; errors are echoed on failure.
+          set +e
+          set -o pipefail
+          flutter build ipa --release -v \
             --build-number="$BUILD_NUMBER" \
-            --export-options-plist=/Users/builder/export_options.plist
+            --export-options-plist=/Users/builder/export_options.plist \
+            2>&1 | tee build/logs/flutter_build_ipa.log
+          STATUS=$?
+          set -e
+          if [ "$STATUS" -ne 0 ]; then
+            echo "================ xcodebuild errors ================"
+            grep -nE 'error:|ARCHIVE FAILED|BUILD FAILED|Command .* failed|ld: |Undefined symbol' \
+              build/logs/flutter_build_ipa.log | head -200 || true
+            echo "Full log: build/logs/flutter_build_ipa.log (artifact)"
+            exit "$STATUS"
+          fi
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
+      - build/logs/*.log
       - flutter_drive.log
     publishing:
       app_store_connect:

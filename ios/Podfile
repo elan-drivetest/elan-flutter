@@ -1,5 +1,5 @@
 # Uncomment this line to define a global platform for your project
-platform :ios, '14.0'
+platform :ios, '15.0'
 
 # file_picker: the app only uses FileType.custom (document picker). Compiling out
 # the media and audio pickers drops DKImagePickerController and the Photos /
@@ -39,6 +39,11 @@ target 'Runner' do
   use_modular_headers!
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+
+  # google_maps_flutter_ios 2.18.x accepts GoogleMaps >= 8.4, < 11.
+  # 9.x is the newest line that supports iOS 15 (10.x needs iOS 16) and
+  # resolves Google-Maps-iOS-Utils to 6.0/6.1.
+  pod 'GoogleMaps', '~> 9.0'
   target 'RunnerTests' do
     inherit! :search_paths
   end
@@ -47,5 +52,12 @@ end
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
+    # Current Xcode only accepts iOS 15.0+ deployment targets; several plugin
+    # podspecs still declare 9.0-13.0. Raise every pod to the app's minimum.
+    target.build_configurations.each do |config|
+      if config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 15.0
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+      end
+    end
   end
 end
