@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:elan/core/error/friendly_error_messages.dart';
 import 'package:elan/core/error/signup_error.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -204,7 +203,10 @@ void main() {
         'errors': {'otp': 'otpTooManyRequests'},
       }));
       expect(e.fieldErrors, isEmpty);
-      expect(e.message, FriendlyErrorMessages.resolve('otpTooManyRequests'));
+      // Register's otpTooManyRequests means "details saved, no code sent":
+      // its own copy pointing at Continue verification (Forge final shape).
+      expect(e.kind, SignupErrorKind.tooManyCodes);
+      expect(e.message, SignupError.tooManyCodesMessage);
     });
   });
 
@@ -227,6 +229,32 @@ void main() {
       expect(SignupError.parseRetryAfter('abc'), isNull);
       expect(SignupError.parseRetryAfter('0'), isNull);
       expect(SignupError.parseRetryAfter(' 90 '), const Duration(seconds: 90));
+    });
+  });
+
+  group('pending-but-no-code register failures (Forge final shapes)', () {
+    test('503 otpSendFailed → codeNotSent, account pending', () {
+      final e = SignupError.fromResponse(statusCode: 503, body: {
+        'status_code': 503,
+        'message': 'x',
+        'errors': {'otp': 'otpSendFailed'}
+      });
+      expect(e.kind, SignupErrorKind.codeNotSent);
+      expect(e.accountIsPending, isTrue);
+    });
+
+    test('422 otpTooManyRequests → tooManyCodes, account pending', () {
+      final e = SignupError.fromResponse(statusCode: 422, body: {
+        'errors': {'otp': 'otpTooManyRequests'}
+      });
+      expect(e.kind, SignupErrorKind.tooManyCodes);
+      expect(e.accountIsPending, isTrue);
+    });
+
+    test('a plain 503 is still a server error', () {
+      final e = SignupError.fromResponse(statusCode: 503, body: null);
+      expect(e.kind, SignupErrorKind.server);
+      expect(e.accountIsPending, isFalse);
     });
   });
 }
