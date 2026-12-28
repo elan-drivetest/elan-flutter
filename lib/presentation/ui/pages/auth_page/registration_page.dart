@@ -401,6 +401,10 @@ class _RegistrationPageState extends State<RegistrationPage>
               if (result != null && result.isNotEmpty) {
                 setState(() {
                   _addressController.text = result;
+                  // Re-picking the same place doesn't change the text, so
+                  // clear the server error explicitly.
+                  _serverFieldErrors = Map.of(_serverFieldErrors)
+                    ..remove('address');
                 });
               }
             },
@@ -802,6 +806,10 @@ class _RegistrationPageState extends State<RegistrationPage>
             },
           );
           if (picked != null) {
+            if (_serverFieldErrors.containsKey('license_validity_date')) {
+              setState(() => _serverFieldErrors = Map.of(_serverFieldErrors)
+                ..remove('license_validity_date'));
+            }
             _licenseValidityController.text =
                 "${picked.year.toString().padLeft(4, '0')}-"
                 "${picked.month.toString().padLeft(2, '0')}-"

@@ -93,6 +93,9 @@ class CanadianPhoneField extends StatelessWidget {
             labelText: label,
             hintText: hintText,
             helperText: helperText,
+            // Server messages ("already linked to another account") are
+            // longer than one line; don't ellipsise them.
+            errorMaxLines: 3,
             prefixIcon: const _CountryPrefix(),
             prefixIconConstraints:
                 const BoxConstraints(minWidth: 0, minHeight: 0),
@@ -103,6 +106,9 @@ class CanadianPhoneField extends StatelessWidget {
             // The example shape lives here, below the field, where it can't be
             // mistaken for a value already typed in.
             helperText: helperText,
+            // Server messages ("already linked to another account") are
+            // longer than one line; don't ellipsise them.
+            errorMaxLines: 3,
             labelStyle: TextStyle(color: Colors.grey[600]),
             filled: true,
             fillColor: enabled ? Colors.white : Colors.grey.shade100,
