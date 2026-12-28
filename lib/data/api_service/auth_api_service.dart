@@ -1,9 +1,9 @@
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
+import 'package:elan/core/error/signup_error.dart';
 import 'package:elan/domain/error_response/error_response.dart';
 import 'package:elan/domain/login_error_response/login_error_response.dart';
 import 'package:elan/domain/refresh_error_response/refresh_error_response.dart';
-import 'package:elan/domain/register_error_response/register_error_response.dart';
 import 'package:elan/domain/verification_error_response/verification_error_response.dart';
 
 abstract class AuthApiService {
@@ -12,7 +12,7 @@ abstract class AuthApiService {
     required String password,
   });
 
-  Future<Either<RegisterErrorResponse, Response<dynamic>>> register(
+  Future<Either<SignupError, Response<dynamic>>> register(
       {required Map<String, String> fields});
 
   Future<Either<RefreshErrorResponse, Response<dynamic>>> refresh();

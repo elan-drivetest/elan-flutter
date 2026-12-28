@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:elan/core/error/api_error_mapper.dart';
+import 'package:elan/core/error/signup_error.dart';
 import 'package:elan/presentation/bloc/registration_bloc/registration_bloc.dart';
 import 'package:elan/presentation/ui/pages/auth_page/otp_verification_page.dart';
 import 'package:elan/core/validatator/canadian_phone.dart';
@@ -51,12 +51,37 @@ class _RegistrationPageState extends State<RegistrationPage>
   final _drivingSchoolController = TextEditingController();
   final _referralCodeController = TextEditingController();
 
+  /// Server-side field errors from the last failed submit, keyed by the
+  /// backend field name (`email`, `phone_number`, …). Shown under the matching
+  /// input via `forceErrorText` and cleared as soon as that input is edited.
+  Map<String, String> _serverFieldErrors = const {};
+
+  /// The last submit failure, shown as a persistent banner rather than a
+  /// toast that disappears before it can be read.
+  SignupError? _submitError;
+
+  /// Shown under "Continue" when step 1 doesn't validate, so a tap that does
+  /// nothing visible never happens.
+  String? _stepHint;
+
+  /// Kept outside the FormField so the tick survives a round trip to step 1
+  /// (e.g. after the server rejects the email) — step 2 is rebuilt then.
+  bool _agreed = false;
+
   @override
   void initState() {
     super.initState();
 
-    _passwordController.addListener(() => setState(() {}));
-    _confirmPasswordController.addListener(() => setState(() {}));
+    _clearServerErrorOnEdit(_nameController, 'full_name');
+    _clearServerErrorOnEdit(_emailController, 'email');
+    _clearServerErrorOnEdit(_phoneController, 'phone_number');
+    _clearServerErrorOnEdit(_addressController, 'address');
+    _clearServerErrorOnEdit(_passwordController, 'password');
+    _clearServerErrorOnEdit(_licenseNumberController, 'license_number');
+    _clearServerErrorOnEdit(
+        _licenseValidityController, 'license_validity_date');
+    _clearServerErrorOnEdit(_drivingSchoolController, 'driving_school_name');
+    _clearServerErrorOnEdit(_referralCodeController, 'referral_code');
 
     _passwordFocusNode.addListener(() {
       if (!_passwordFocusNode.hasFocus) {
@@ -114,27 +139,59 @@ class _RegistrationPageState extends State<RegistrationPage>
     super.dispose();
   }
 
-  bool get _canContinue =>
-      _passwordController.text.isNotEmpty &&
-      _confirmPasswordController.text.isNotEmpty &&
-      _passwordController.text == _confirmPasswordController.text;
+  void _clearServerErrorOnEdit(TextEditingController c, String key) {
+    var last = c.text;
+    c.addListener(() {
+      // Selection/composing changes also notify; only react to real edits.
+      if (c.text == last) return;
+      last = c.text;
+      if (!_serverFieldErrors.containsKey(key)) return;
+      setState(() {
+        _serverFieldErrors = Map.of(_serverFieldErrors)..remove(key);
+        // The banner was about the fields; once they're all fixed, drop it.
+        if (_serverFieldErrors.isEmpty &&
+            (_submitError?.fieldErrors.isNotEmpty ?? false)) {
+          _submitError = null;
+        }
+      });
+    });
+  }
+
+  bool get _isSubmitting =>
+      context.read<RegistrationBloc>().state.status ==
+      RegistrationStatus.loading;
 
   void _nextStep() {
+    if (_isSubmitting) return;
+    FocusScope.of(context).unfocus();
     if (_currentStep == 0) {
       if (_formKey1.currentState!.validate()) {
-        setState(() => _currentStep = 1);
+        setState(() {
+          _stepHint = null;
+          _currentStep = 1;
+        });
+      } else {
+        setState(() =>
+            _stepHint = 'Please fix the highlighted fields above to continue.');
       }
     } else {
       if (_formKey2.currentState!.validate()) {
+        // The field displays a mask — "(416) 555-0134" — so send the E.164
+        // form instead of the raw text.
+        final phone = CanadianPhone.toE164(_phoneController.text);
+        if (phone == null) {
+          // Step 1 validated it, so this only happens if it was edited
+          // afterwards; send the user back to fix it rather than crash.
+          setState(() => _currentStep = 0);
+          return;
+        }
+        setState(() => _submitError = null);
         context.read<RegistrationBloc>().add(
               RegistrationEvent.send(
                 fullName: _nameController.text.trim(),
                 email: _emailController.text.trim(),
                 password: _passwordController.text,
-                // The field displays a mask — "(416) 555-0134" — so send the
-                // E.164 form instead of the raw text. The form has already
-                // validated, hence the non-null assertion.
-                phoneNumber: CanadianPhone.toE164(_phoneController.text)!,
+                phoneNumber: phone,
                 address: _addressController.text.trim(),
                 drivingSchoolName: _drivingSchoolController.text.trim(),
                 licenseNumber: _licenseNumberController.text.trim(),
@@ -149,6 +206,7 @@ class _RegistrationPageState extends State<RegistrationPage>
   }
 
   void _previousStep() {
+    if (_isSubmitting) return;
     if (_currentStep == 1) {
       setState(() => _currentStep = 0);
     } else {
@@ -163,23 +221,13 @@ class _RegistrationPageState extends State<RegistrationPage>
   @override
   Widget build(BuildContext context) {
     return BlocListener<RegistrationBloc, RegistrationState>(
+      listenWhen: (prev, curr) => prev.status != curr.status,
       listener: (context, state) {
-        if (state.status == RegistrationStatus.loading) {
-          showDialog(
-            context: context,
-            barrierDismissible: false,
-            builder: (_) => const Center(child: CircularProgressIndicator()),
-          );
-        }
-
         if (state.status == RegistrationStatus.success) {
-          Navigator.of(context).pop(); // Close loading dialog
-
-          // Show success message
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                'Registration successful! Please check your email to verify your account.',
+                'Account created! Enter the code we just texted to your phone.',
               ),
               backgroundColor: Colors.green,
               duration: Duration(seconds: 5),
@@ -199,37 +247,15 @@ class _RegistrationPageState extends State<RegistrationPage>
         }
 
         if (state.status == RegistrationStatus.error) {
-          Navigator.of(context).pop();
-
-          String errorMessage =
-              state.errorResponse?.message ?? 'Registration failed';
-          final errors = state.errorResponse?.errors;
-          if (errors != null) {
-            String? friendly(List<String>? codes) =>
-                (codes == null || codes.isEmpty)
-                    ? null
-                    : (ApiErrorMapper.resolveField(codes.first) ?? codes.first);
-
-            final errorMessages = [
-              friendly(errors.email),
-              friendly(errors.phoneNumber),
-              friendly(errors.fullName),
-              friendly(errors.address),
-              friendly(errors.password),
-            ].whereType<String>().toList();
-
-            if (errorMessages.isNotEmpty) {
-              errorMessage = errorMessages.join('\n');
-            }
-          }
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(errorMessage),
-              backgroundColor: Colors.red,
-              duration: const Duration(seconds: 4),
-            ),
-          );
+          final error = state.error ?? SignupError.unexpected();
+          setState(() {
+            _submitError = error;
+            _serverFieldErrors = error.fieldErrors;
+            // A problem with name/email/phone/address/password can only be
+            // fixed on step 1 — take the user there instead of leaving them
+            // on step 2 reading about a field they can't see.
+            if (error.belongsToStep1) _currentStep = 0;
+          });
         }
       },
       child: Scaffold(
@@ -320,10 +346,15 @@ class _RegistrationPageState extends State<RegistrationPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_submitError != null) ...[
+            _errorBanner(_submitError!),
+            const SizedBox(height: 20),
+          ],
           _buildSectionTitle('Personal Information'),
           _inputField(
             'Full Name',
             _nameController,
+            forceErrorText: _serverFieldErrors['full_name'],
             prefixIcon: Icons.person_outline,
             keyboardType: TextInputType.name,
             textCapitalization: TextCapitalization.words,
@@ -335,16 +366,22 @@ class _RegistrationPageState extends State<RegistrationPage>
             prefixIcon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
+            forceErrorText: _serverFieldErrors['email'],
             validator: (v) {
               if (v == null || v.trim().isEmpty) return 'Please enter Email';
-              final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
-              if (!emailRegex.hasMatch(v)) return 'Enter a valid email';
+              // Loose on purpose: the server is the real check. The old
+              // pattern rejected `name+tag@…` and TLDs longer than 4 letters.
+              final emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
+              if (!emailRegex.hasMatch(v.trim())) return 'Enter a valid email';
               return null;
             },
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 20),
-            child: CanadianPhoneField(controller: _phoneController),
+            child: CanadianPhoneField(
+              controller: _phoneController,
+              forceErrorText: _serverFieldErrors['phone_number'],
+            ),
           ),
           _inputField(
             'Address',
@@ -354,6 +391,7 @@ class _RegistrationPageState extends State<RegistrationPage>
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.next,
             readOnly: true,
+            forceErrorText: _serverFieldErrors['address'],
             onTap: () async {
               final result = await Navigator.of(context).push<String>(
                 MaterialPageRoute(
@@ -377,6 +415,7 @@ class _RegistrationPageState extends State<RegistrationPage>
             prefixIcon: Icons.lock_outline,
             keyboardType: TextInputType.visiblePassword,
             textInputAction: TextInputAction.next,
+            forceErrorText: _serverFieldErrors['password'],
             suffixIcon:
                 _obscurePassword ? Icons.visibility_off : Icons.visibility,
             onSuffixTap: () =>
@@ -397,15 +436,15 @@ class _RegistrationPageState extends State<RegistrationPage>
               prefixIcon: Icons.lock_outline,
               keyboardType: TextInputType.visiblePassword,
               textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) {
-                if (_canContinue) _nextStep();
-              },
+              onFieldSubmitted: (_) => _nextStep(),
               suffixIcon: _obscureConfirmPassword
                   ? Icons.visibility_off
                   : Icons.visibility,
               onSuffixTap: () => setState(
                   () => _obscureConfirmPassword = !_obscureConfirmPassword),
               validator: (v) {
+                if (v == null || v.isEmpty)
+                  return 'Please confirm your password';
                 if (v != _passwordController.text) {
                   _shakeController.forward(from: 0);
                   return 'Passwords do not match';
@@ -415,11 +454,21 @@ class _RegistrationPageState extends State<RegistrationPage>
             ),
           ),
           const SizedBox(height: 32),
-          _primaryButton(
-            'Continue',
-            _canContinue ? _nextStep : null,
-            Icons.arrow_forward,
-          ),
+          // Always enabled: a greyed-out button gave no clue what was
+          // missing. Tapping it now highlights exactly which fields to fix.
+          _primaryButton('Continue', _nextStep, Icons.arrow_forward),
+          if (_stepHint != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                _stepHint!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontSize: 13,
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -467,6 +516,7 @@ class _RegistrationPageState extends State<RegistrationPage>
           _inputField(
             'License Number',
             _licenseNumberController,
+            forceErrorText: _serverFieldErrors['license_number'],
             prefixIcon: Icons.numbers,
             textCapitalization: TextCapitalization.characters,
             textInputAction: TextInputAction.next,
@@ -483,6 +533,7 @@ class _RegistrationPageState extends State<RegistrationPage>
           _inputField(
             'Driving School Name',
             _drivingSchoolController,
+            forceErrorText: _serverFieldErrors['driving_school_name'],
             prefixIcon: Icons.business_outlined,
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.next,
@@ -490,6 +541,7 @@ class _RegistrationPageState extends State<RegistrationPage>
           _inputField(
             'Referral Code (optional)',
             _referralCodeController,
+            forceErrorText: _serverFieldErrors['referral_code'],
             required: false,
             prefixIcon: Icons.local_offer_outlined,
             textCapitalization: TextCapitalization.characters,
@@ -499,10 +551,22 @@ class _RegistrationPageState extends State<RegistrationPage>
           const SizedBox(height: 16),
           _legalConsentField(),
           const SizedBox(height: 16),
-          _primaryButton(
-            'Complete Registration',
-            _nextStep,
-            Icons.check_circle_outline,
+          // Next to the button, where the user's eyes are after tapping it.
+          if (_submitError != null && !_submitError!.belongsToStep1) ...[
+            _errorBanner(_submitError!),
+            const SizedBox(height: 16),
+          ],
+          BlocBuilder<RegistrationBloc, RegistrationState>(
+            buildWhen: (p, c) => p.status != c.status,
+            builder: (context, state) {
+              final loading = state.status == RegistrationStatus.loading;
+              return _primaryButton(
+                loading ? 'Creating account…' : 'Complete Registration',
+                loading ? null : _nextStep,
+                Icons.check_circle_outline,
+                loading: loading,
+              );
+            },
           ),
         ],
       ),
@@ -514,8 +578,8 @@ class _RegistrationPageState extends State<RegistrationPage>
   /// acceptance is recorded after sign-in on the "I Agree and Accept" screen.
   Widget _legalConsentField() {
     Widget link(String label, String url) => GestureDetector(
-          onTap: () => launchUrl(Uri.parse(url),
-              mode: LaunchMode.inAppBrowserView),
+          onTap: () =>
+              launchUrl(Uri.parse(url), mode: LaunchMode.inAppBrowserView),
           child: Text(label,
               style: const TextStyle(
                   color: Color(0xFF0C8B44),
@@ -523,7 +587,7 @@ class _RegistrationPageState extends State<RegistrationPage>
         );
 
     return FormField<bool>(
-      initialValue: false,
+      initialValue: _agreed,
       validator: (v) => v == true
           ? null
           : 'Please accept the agreements to create your account',
@@ -535,7 +599,10 @@ class _RegistrationPageState extends State<RegistrationPage>
             children: [
               Checkbox(
                 value: field.value ?? false,
-                onChanged: (v) => field.didChange(v ?? false),
+                onChanged: (v) {
+                  _agreed = v ?? false;
+                  field.didChange(_agreed);
+                },
               ),
               Expanded(
                 child: Padding(
@@ -549,8 +616,7 @@ class _RegistrationPageState extends State<RegistrationPage>
                       const Text(', the '),
                       link('Terms of Service', ApiEndpoints.termsPageUrl),
                       const Text(' and the '),
-                      link('Privacy Policy',
-                          ApiEndpoints.privacyPolicyPageUrl),
+                      link('Privacy Policy', ApiEndpoints.privacyPolicyPageUrl),
                       const Text('.'),
                     ],
                   ),
@@ -618,11 +684,13 @@ class _RegistrationPageState extends State<RegistrationPage>
     void Function(String)? onFieldSubmitted,
     bool readOnly = false,
     VoidCallback? onTap,
+    String? forceErrorText,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: TextFormField(
         controller: controller,
+        forceErrorText: forceErrorText,
         obscureText: isPassword,
         maxLines: maxLines,
         focusNode: focusNode,
@@ -668,6 +736,7 @@ class _RegistrationPageState extends State<RegistrationPage>
             borderRadius: BorderRadius.circular(12),
             borderSide: const BorderSide(color: Colors.redAccent),
           ),
+          errorMaxLines: 3,
         ),
         validator: validator ??
             (v) => required && (v == null || v.trim().isEmpty)
@@ -683,6 +752,7 @@ class _RegistrationPageState extends State<RegistrationPage>
       child: TextFormField(
         controller: _licenseValidityController,
         readOnly: true,
+        forceErrorText: _serverFieldErrors['license_validity_date'],
         style: const TextStyle(fontSize: 16, color: Colors.black87),
         decoration: InputDecoration(
           labelText: 'License Validity Date',
@@ -741,7 +811,62 @@ class _RegistrationPageState extends State<RegistrationPage>
     );
   }
 
-  Widget _primaryButton(String text, VoidCallback? onTap, IconData icon) {
+  /// Persistent, readable error for the last submit. Offers the obvious next
+  /// step where there is one (sign in, for an email that's already registered).
+  Widget _errorBanner(SignupError error) {
+    final scheme = Theme.of(context).colorScheme;
+    final icon = switch (error.kind) {
+      SignupErrorKind.network => Icons.wifi_off,
+      SignupErrorKind.timeout => Icons.hourglass_bottom,
+      SignupErrorKind.rateLimited => Icons.timer_outlined,
+      _ => Icons.error_outline,
+    };
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: scheme.onErrorContainer, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  error.message,
+                  style: TextStyle(
+                    color: scheme.onErrorContainer,
+                    fontSize: 14,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (error.kind == SignupErrorKind.duplicateEmail ||
+              error.kind == SignupErrorKind.timeout)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => context.go(PagesName.loginPage.path),
+                child: const Text('Go to sign in'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _primaryButton(
+    String text,
+    VoidCallback? onTap,
+    IconData icon, {
+    bool loading = false,
+  }) {
     return Container(
       height: 56,
       decoration: BoxDecoration(
@@ -779,7 +904,14 @@ class _RegistrationPageState extends State<RegistrationPage>
               ),
             ),
             const SizedBox(width: 8),
-            Icon(icon, size: 20),
+            if (loading)
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              Icon(icon, size: 20),
           ],
         ),
       ),

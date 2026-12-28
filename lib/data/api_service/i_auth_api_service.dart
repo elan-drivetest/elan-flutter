@@ -5,10 +5,10 @@ import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:elan/core/endpoints/api_endpoints.dart';
 import 'package:elan/core/error/api_error_mapper.dart';
+import 'package:elan/core/error/signup_error.dart';
 import 'package:elan/domain/error_response/error_response.dart';
 import 'package:elan/domain/login_error_response/login_error_response.dart';
 import 'package:elan/domain/refresh_error_response/refresh_error_response.dart';
-import 'package:elan/domain/register_error_response/register_error_response.dart';
 import 'package:elan/domain/verification_error_response/verification_error_response.dart';
 import 'package:injectable/injectable.dart';
 
@@ -29,9 +29,13 @@ class IAuthApiService extends AuthApiService {
     return RefreshErrorResponse.fromJson(ApiErrorMapper.humanizeBody(err));
   }
 
-  RegisterErrorResponse checkRegisterResponseError(DioException err) {
-    AppLog.d("register_error -> ${err.response}");
-    return RegisterErrorResponse.fromJson(ApiErrorMapper.humanizeBody(err));
+  /// Register needs more than the shared `humanizeBody` gives it: the HTTP
+  /// status to tell 429 / 5xx / 422 apart, every field error (not just the
+  /// first), and the `Retry-After` header — see [SignupError].
+  SignupError checkRegisterResponseError(DioException err) {
+    AppLog.d(
+        "register_error -> ${err.type} ${err.response?.statusCode} ${err.response}");
+    return SignupError.fromDioException(err);
   }
 
   ErrorResponse checkErrorResponse(DioException err) {
@@ -127,7 +131,7 @@ class IAuthApiService extends AuthApiService {
   }
 
   @override
-  Future<Either<RegisterErrorResponse, Response>> register({required Map<String, String> fields}) async {
+  Future<Either<SignupError, Response>> register({required Map<String, String> fields}) async {
     try {
       var registerInfo = jsonEncode(fields);
 

@@ -1,11 +1,11 @@
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
+import 'package:elan/core/error/signup_error.dart';
 import 'package:elan/data/api_service/auth_api_service.dart';
 import 'package:elan/domain/error_response/error_response.dart';
 import 'package:elan/domain/login_error_response/login_error_response.dart';
 import 'package:elan/domain/refresh_error_response/refresh_error_response.dart'
     show RefreshErrorResponse;
-import 'package:elan/domain/register_error_response/register_error_response.dart';
 import 'package:elan/domain/verification_error_response/verification_error_response.dart';
 import 'package:injectable/injectable.dart';
 
@@ -16,7 +16,7 @@ abstract class AuthRepository {
 
   Future<Either<LoginErrorResponse, Response<dynamic>>> login(
       {required String email, required String password});
-  Future<Either<RegisterErrorResponse, Response<dynamic>>> register(
+  Future<Either<SignupError, Response<dynamic>>> register(
       {required Map<String, String> fields});
   Future<Either<RefreshErrorResponse, Response<dynamic>>> refresh();
   Future<Either<ErrorResponse, Response<dynamic>>> logOut();
@@ -53,7 +53,7 @@ class IAuthRepository extends AuthRepository {
   }
 
   @override
-  Future<Either<RegisterErrorResponse, Response>> register(
+  Future<Either<SignupError, Response>> register(
       {required Map<String, String> fields}) {
     return authApiService.register(fields: fields);
   }

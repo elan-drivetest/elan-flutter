@@ -23,7 +23,16 @@ class CanadianPhoneField extends StatelessWidget {
     this.autovalidateMode = AutovalidateMode.onUserInteraction,
     this.onChanged,
     this.decoration,
+    this.forceErrorText,
   });
+
+  /// The placeholder. Deliberately NOT a real-looking number: the field used
+  /// to show "(416) 555-0134" as its hint, and on an empty, focused field that
+  /// is indistinguishable from a filled-in value — an instructor saw the hint,
+  /// believed the field was filled, and got "Please enter a phone number" with
+  /// no idea why. The example lives in [helperText] instead.
+  static const String hintText = '10-digit mobile number';
+  static const String helperText = 'Canadian number, e.g. (416) 555-0134';
 
   final TextEditingController controller;
   final String label;
@@ -38,6 +47,10 @@ class CanadianPhoneField extends StatelessWidget {
   /// caller can match its own form without having to restate — or accidentally
   /// drop — the fixed `+1` marker.
   final InputDecoration? decoration;
+
+  /// An error from the server (e.g. "already linked to another account") to
+  /// show under the field until the caller clears it.
+  final String? forceErrorText;
 
   /// Seeds a controller from a stored value such as `+14165550134`, converting
   /// it to the masked form the field displays.
@@ -61,8 +74,15 @@ class CanadianPhoneField extends StatelessWidget {
       enabled: enabled,
       keyboardType: TextInputType.phone,
       textInputAction: textInputAction,
-      autofillHints: const [AutofillHints.telephoneNumberNational],
+      // Both hints: iOS only maps `telephoneNumber`, which autofills the
+      // international form ("+1 416 555 0134"). The formatters below strip
+      // the punctuation and the leading 1, so either form lands as 10 digits.
+      autofillHints: const [
+        AutofillHints.telephoneNumber,
+        AutofillHints.telephoneNumberNational,
+      ],
       autovalidateMode: autovalidateMode,
+      forceErrorText: forceErrorText,
       inputFormatters: [
         FilteringTextInputFormatter.digitsOnly,
         const CanadianPhoneInputFormatter(),
@@ -71,16 +91,18 @@ class CanadianPhoneField extends StatelessWidget {
       onChanged: onChanged,
       decoration: decoration?.copyWith(
             labelText: label,
-            hintText: '(416) 555-0134',
+            hintText: hintText,
+            helperText: helperText,
             prefixIcon: const _CountryPrefix(),
             prefixIconConstraints:
                 const BoxConstraints(minWidth: 0, minHeight: 0),
           ) ??
           InputDecoration(
             labelText: label,
-            // A real example beats "enter your phone number" — it communicates the
-            // expected shape without the user having to guess.
-            hintText: '(416) 555-0134',
+            hintText: hintText,
+            // The example shape lives here, below the field, where it can't be
+            // mistaken for a value already typed in.
+            helperText: helperText,
             labelStyle: TextStyle(color: Colors.grey[600]),
             filled: true,
             fillColor: enabled ? Colors.white : Colors.grey.shade100,

@@ -39,8 +39,9 @@ class ApiErrorMapper {
           err.response?.statusCode,
         );
       case DioExceptionType.transformTimeout:
-        // TODO: Handle this case.
-        throw UnimplementedError();
+        // Used to `throw UnimplementedError()`, which escaped every
+        // `on DioException` catch and left the caller's spinner running.
+        return AppError.timeout();
     }
   }
 

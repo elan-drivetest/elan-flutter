@@ -1,6 +1,5 @@
 part of 'registration_bloc.dart';
 
-
 enum RegistrationStatus {
   initial,
   loading,
@@ -12,7 +11,9 @@ enum RegistrationStatus {
 class RegistrationState with _$RegistrationState {
   const factory RegistrationState({
     @Default(RegistrationStatus.initial) RegistrationStatus status,
-    RegisterErrorResponse? errorResponse,
+    // Transient UI state; never persisted, so it is kept out of JSON.
+    // ignore: invalid_annotation_target
+    @JsonKey(includeFromJson: false, includeToJson: false) SignupError? error,
     int? statusCode,
     String? message,
     @JsonKey(name: 'phone_hint') String? phoneHint,

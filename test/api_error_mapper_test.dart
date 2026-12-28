@@ -33,8 +33,7 @@ void main() {
     test('handles templated codes', () {
       expect(FriendlyErrorMessages.resolve('needLoginViaProvider:google'),
           contains('social sign-in'));
-      expect(
-          FriendlyErrorMessages.resolve('Unable to calculate distance: bad'),
+      expect(FriendlyErrorMessages.resolve('Unable to calculate distance: bad'),
           contains('calculate the ride distance'));
     });
 
@@ -85,8 +84,8 @@ void main() {
         requestOptions: RequestOptions(path: '/'),
         type: DioExceptionType.receiveTimeout,
       );
-      expect(ApiErrorMapper.toAppError(e).message,
-          FriendlyErrorMessages.timeout);
+      expect(
+          ApiErrorMapper.toAppError(e).message, FriendlyErrorMessages.timeout);
     });
 
     test('connection error -> offline copy', () {
@@ -109,7 +108,8 @@ void main() {
       }, 422);
       final body = ApiErrorMapper.humanizeBody(e);
       expect(body['status_code'], 422);
-      expect(body['message'], 'This code has expired. Please request a new one.');
+      expect(
+          body['message'], 'This code has expired. Please request a new one.');
       // Raw code preserved so UI branches (e.g. otpResendCooldown) keep working.
       expect((body['errors']['otp'] as List).first, 'otpExpired');
     });
@@ -123,6 +123,31 @@ void main() {
       final e = _badResponse({'message': 'kaboom_internal'}, 500);
       final body = ApiErrorMapper.humanizeBody(e);
       expect(body['message'], isNot(contains('kaboom')));
+    });
+  });
+
+  // Root cause of the "Too many attempts. Please wait a moment and try again."
+  // signup toast: that copy is ONLY the 429 status fallback. Nest's throttler
+  // body ("ThrottlerException: Too Many Requests") matches no code, so the
+  // text comes from forStatus(429) — never from a timeout or another status.
+  group('429 handling', () {
+    test('Nest throttler body falls back to the 429 copy', () {
+      final e = _badResponse({
+        'status_code': 429,
+        'message': 'ThrottlerException: Too Many Requests',
+        'errors': 'ThrottlerException: Too Many Requests',
+      }, 429);
+      expect(ApiErrorMapper.toAppError(e).message,
+          FriendlyErrorMessages.forStatus(429));
+    });
+
+    test('transformTimeout maps to the timeout copy instead of throwing', () {
+      final e = DioException(
+        requestOptions: RequestOptions(path: '/'),
+        type: DioExceptionType.transformTimeout,
+      );
+      expect(
+          ApiErrorMapper.toAppError(e).message, FriendlyErrorMessages.timeout);
     });
   });
 }

@@ -479,9 +479,10 @@ RegistrationState _$RegistrationStateFromJson(Map<String, dynamic> json) {
 
 /// @nodoc
 mixin _$RegistrationState {
-  RegistrationStatus get status => throw _privateConstructorUsedError;
-  RegisterErrorResponse? get errorResponse =>
-      throw _privateConstructorUsedError;
+  RegistrationStatus get status =>
+      throw _privateConstructorUsedError; // Transient UI state; never persisted, so it is kept out of JSON.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  SignupError? get error => throw _privateConstructorUsedError;
   int? get statusCode => throw _privateConstructorUsedError;
   String? get message => throw _privateConstructorUsedError;
   @JsonKey(name: 'phone_hint')
@@ -505,12 +506,10 @@ abstract class $RegistrationStateCopyWith<$Res> {
   @useResult
   $Res call(
       {RegistrationStatus status,
-      RegisterErrorResponse? errorResponse,
+      @JsonKey(includeFromJson: false, includeToJson: false) SignupError? error,
       int? statusCode,
       String? message,
       @JsonKey(name: 'phone_hint') String? phoneHint});
-
-  $RegisterErrorResponseCopyWith<$Res>? get errorResponse;
 }
 
 /// @nodoc
@@ -529,7 +528,7 @@ class _$RegistrationStateCopyWithImpl<$Res, $Val extends RegistrationState>
   @override
   $Res call({
     Object? status = null,
-    Object? errorResponse = freezed,
+    Object? error = freezed,
     Object? statusCode = freezed,
     Object? message = freezed,
     Object? phoneHint = freezed,
@@ -539,10 +538,10 @@ class _$RegistrationStateCopyWithImpl<$Res, $Val extends RegistrationState>
           ? _value.status
           : status // ignore: cast_nullable_to_non_nullable
               as RegistrationStatus,
-      errorResponse: freezed == errorResponse
-          ? _value.errorResponse
-          : errorResponse // ignore: cast_nullable_to_non_nullable
-              as RegisterErrorResponse?,
+      error: freezed == error
+          ? _value.error
+          : error // ignore: cast_nullable_to_non_nullable
+              as SignupError?,
       statusCode: freezed == statusCode
           ? _value.statusCode
           : statusCode // ignore: cast_nullable_to_non_nullable
@@ -557,20 +556,6 @@ class _$RegistrationStateCopyWithImpl<$Res, $Val extends RegistrationState>
               as String?,
     ) as $Val);
   }
-
-  /// Create a copy of RegistrationState
-  /// with the given fields replaced by the non-null parameter values.
-  @override
-  @pragma('vm:prefer-inline')
-  $RegisterErrorResponseCopyWith<$Res>? get errorResponse {
-    if (_value.errorResponse == null) {
-      return null;
-    }
-
-    return $RegisterErrorResponseCopyWith<$Res>(_value.errorResponse!, (value) {
-      return _then(_value.copyWith(errorResponse: value) as $Val);
-    });
-  }
 }
 
 /// @nodoc
@@ -583,13 +568,10 @@ abstract class _$$RegistrationStateImplCopyWith<$Res>
   @useResult
   $Res call(
       {RegistrationStatus status,
-      RegisterErrorResponse? errorResponse,
+      @JsonKey(includeFromJson: false, includeToJson: false) SignupError? error,
       int? statusCode,
       String? message,
       @JsonKey(name: 'phone_hint') String? phoneHint});
-
-  @override
-  $RegisterErrorResponseCopyWith<$Res>? get errorResponse;
 }
 
 /// @nodoc
@@ -606,7 +588,7 @@ class __$$RegistrationStateImplCopyWithImpl<$Res>
   @override
   $Res call({
     Object? status = null,
-    Object? errorResponse = freezed,
+    Object? error = freezed,
     Object? statusCode = freezed,
     Object? message = freezed,
     Object? phoneHint = freezed,
@@ -616,10 +598,10 @@ class __$$RegistrationStateImplCopyWithImpl<$Res>
           ? _value.status
           : status // ignore: cast_nullable_to_non_nullable
               as RegistrationStatus,
-      errorResponse: freezed == errorResponse
-          ? _value.errorResponse
-          : errorResponse // ignore: cast_nullable_to_non_nullable
-              as RegisterErrorResponse?,
+      error: freezed == error
+          ? _value.error
+          : error // ignore: cast_nullable_to_non_nullable
+              as SignupError?,
       statusCode: freezed == statusCode
           ? _value.statusCode
           : statusCode // ignore: cast_nullable_to_non_nullable
@@ -641,7 +623,7 @@ class __$$RegistrationStateImplCopyWithImpl<$Res>
 class _$RegistrationStateImpl implements _RegistrationState {
   const _$RegistrationStateImpl(
       {this.status = RegistrationStatus.initial,
-      this.errorResponse,
+      @JsonKey(includeFromJson: false, includeToJson: false) this.error,
       this.statusCode,
       this.message,
       @JsonKey(name: 'phone_hint') this.phoneHint});
@@ -652,8 +634,10 @@ class _$RegistrationStateImpl implements _RegistrationState {
   @override
   @JsonKey()
   final RegistrationStatus status;
+// Transient UI state; never persisted, so it is kept out of JSON.
   @override
-  final RegisterErrorResponse? errorResponse;
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  final SignupError? error;
   @override
   final int? statusCode;
   @override
@@ -664,7 +648,7 @@ class _$RegistrationStateImpl implements _RegistrationState {
 
   @override
   String toString() {
-    return 'RegistrationState(status: $status, errorResponse: $errorResponse, statusCode: $statusCode, message: $message, phoneHint: $phoneHint)';
+    return 'RegistrationState(status: $status, error: $error, statusCode: $statusCode, message: $message, phoneHint: $phoneHint)';
   }
 
   @override
@@ -673,8 +657,7 @@ class _$RegistrationStateImpl implements _RegistrationState {
         (other.runtimeType == runtimeType &&
             other is _$RegistrationStateImpl &&
             (identical(other.status, status) || other.status == status) &&
-            (identical(other.errorResponse, errorResponse) ||
-                other.errorResponse == errorResponse) &&
+            (identical(other.error, error) || other.error == error) &&
             (identical(other.statusCode, statusCode) ||
                 other.statusCode == statusCode) &&
             (identical(other.message, message) || other.message == message) &&
@@ -684,8 +667,8 @@ class _$RegistrationStateImpl implements _RegistrationState {
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(
-      runtimeType, status, errorResponse, statusCode, message, phoneHint);
+  int get hashCode =>
+      Object.hash(runtimeType, status, error, statusCode, message, phoneHint);
 
   /// Create a copy of RegistrationState
   /// with the given fields replaced by the non-null parameter values.
@@ -707,7 +690,8 @@ class _$RegistrationStateImpl implements _RegistrationState {
 abstract class _RegistrationState implements RegistrationState {
   const factory _RegistrationState(
           {final RegistrationStatus status,
-          final RegisterErrorResponse? errorResponse,
+          @JsonKey(includeFromJson: false, includeToJson: false)
+          final SignupError? error,
           final int? statusCode,
           final String? message,
           @JsonKey(name: 'phone_hint') final String? phoneHint}) =
@@ -717,9 +701,11 @@ abstract class _RegistrationState implements RegistrationState {
       _$RegistrationStateImpl.fromJson;
 
   @override
-  RegistrationStatus get status;
+  RegistrationStatus
+      get status; // Transient UI state; never persisted, so it is kept out of JSON.
   @override
-  RegisterErrorResponse? get errorResponse;
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  SignupError? get error;
   @override
   int? get statusCode;
   @override

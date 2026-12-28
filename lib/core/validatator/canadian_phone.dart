@@ -45,11 +45,17 @@ class CanadianPhone {
     '867',
   };
 
-  /// Strips every non-digit, then drops a leading `1` (country code) so both
-  /// `(416) 555-0134` and `+1 416 555 0134` reduce to the same 10 digits.
+  /// Strips every non-digit, then drops a leading `1` (country code) so
+  /// `(416) 555-0134`, `+1 416 555 0134`, `4165550134` and `14165550134` all
+  /// reduce to the same 10 digits.
+  ///
+  /// The `1` is dropped whenever there are more than 10 digits, not only at
+  /// exactly 11: a pasted or autofilled `+1 (416) 555-0134 x2` would otherwise
+  /// keep the `1` and then be truncated to the wrong 10 digits. A real NANP
+  /// area code can never start with 1, so this cannot eat a genuine digit.
   static String digitsOf(String raw) {
     var d = raw.replaceAll(RegExp(r'\D'), '');
-    if (d.length == 11 && d.startsWith('1')) d = d.substring(1);
+    if (d.length > nsnLength && d.startsWith('1')) d = d.substring(1);
     return d;
   }
 
