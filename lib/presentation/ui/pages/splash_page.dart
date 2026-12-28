@@ -3,11 +3,14 @@ import 'dart:async';
 
 import 'package:elan/core/cache/cache_manager_impl.dart';
 import 'package:elan/core/log/app_log.dart';
+import 'package:elan/core/signup/pending_signup.dart';
+import 'package:elan/core/signup/pending_signup_store.dart';
 import 'package:elan/injection.dart';
 import 'package:elan/presentation/bloc/auth_bloc/auth_bloc.dart';
 import 'package:elan/presentation/bloc/location_bloc/location_bloc.dart';
 import 'package:elan/presentation/navigation/launch_destination.dart';
 import 'package:elan/presentation/navigation/page_name.dart';
+import 'package:elan/presentation/ui/pages/auth_page/otp_verification_page.dart';
 import 'package:elan/presentation/ui/dialog/location_dialog/open_setting_dialog.dart';
 import 'package:elan/presentation/ui/dialog/location_dialog/permission_warning_dialog.dart';
 import 'package:elan/presentation/ui/widgets/common/animated_brand_mark.dart';
@@ -45,6 +48,10 @@ class _SplashPageState extends State<SplashPage> {
   /// lookup — which finish in either order — cannot both navigate.
   bool _navigated = false;
 
+  /// Unfinished signup on this device, if any (see [PendingSignup]).
+  PendingSignup? _pendingSignup;
+  PendingSignupLaunchState _pendingState = PendingSignupLaunchState.unknown;
+
   @override
   void initState() {
     super.initState();
@@ -68,6 +75,29 @@ class _SplashPageState extends State<SplashPage> {
     });
 
     unawaited(_checkFirstLaunch());
+    unawaited(_checkPendingSignup());
+  }
+
+  Future<void> _checkPendingSignup() async {
+    final store = getIt<PendingSignupStore>();
+    final pending = await store.read();
+    var next = PendingSignupLaunchState.none;
+    if (pending != null) {
+      if (pending.isExpired(DateTime.now())) {
+        // Past the resume window: stop forcing the OTP screen. If the account
+        // is still pending server-side, the signup form's email check offers
+        // "Continue verification", and login's userIsNotActive does too.
+        await store.clear();
+        next = PendingSignupLaunchState.expired;
+      } else {
+        next = PendingSignupLaunchState.resumable;
+      }
+    }
+    if (!mounted) return;
+    AppLog.d('splash: pendingSignup=$next');
+    _pendingSignup = pending;
+    _pendingState = next;
+    _resolveDestination();
   }
 
   Future<void> _checkFirstLaunch() async {
@@ -96,6 +126,7 @@ class _SplashPageState extends State<SplashPage> {
     final destination = resolveLaunchDestination(
       authStatus: context.read<AuthBloc>().state.status,
       hasSeenOnboarding: _isFirstTime == null ? null : !_isFirstTime!,
+      pendingSignup: _pendingState,
     );
 
     switch (destination) {
@@ -108,6 +139,20 @@ class _SplashPageState extends State<SplashPage> {
         _navigated = true;
         AppLog.d('splash: session restored -> dashboard');
         context.go(PagesName.dashboardPage.path);
+      case LaunchDestination.verifySignup:
+        _navigated = true;
+        final pending = _pendingSignup!;
+        AppLog.d('splash: unfinished signup -> otp');
+        context.go(
+          '${PagesName.loginPage.path}/${PagesName.otpVerificationPage.path}',
+          extra: {
+            'email': pending.email,
+            'verificationType': VerificationType.registration,
+            'phoneHint': pending.phoneHint,
+            'lastSentAt': pending.lastSentAt,
+            'resumed': true,
+          },
+        );
       case LaunchDestination.login:
         _navigated = true;
         AppLog.d('splash: no session -> login');

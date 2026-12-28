@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:elan/injection.dart';
 import 'package:elan/core/log/app_log.dart';
 import 'package:elan/presentation/bloc/auth_bloc/auth_bloc.dart';
@@ -5,7 +7,8 @@ import 'package:elan/presentation/bloc/confirm_email_bloc/confirm_email_bloc.dar
 import 'package:elan/presentation/navigation/page_name.dart';
 import 'package:elan/presentation/ui/pages/auth_page/email_confirmation_bottom_sheet.dart';
 import 'package:elan/presentation/ui/widgets/server_field_error.dart';
-import 'package:elan/presentation/bloc/otp_verification_bloc/otp_verification_bloc.dart';
+import 'package:elan/core/signup/pending_signup_store.dart';
+import 'package:elan/presentation/ui/pages/auth_page/otp_verification_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -14,7 +17,10 @@ import 'package:go_router/go_router.dart';
 class LoginPage extends StatefulWidget {
   final String? confirmationHash;
 
-  const LoginPage({super.key, this.confirmationHash});
+  /// Prefills the email field (hand-offs from signup / the OTP screen).
+  final String? initialEmail;
+
+  const LoginPage({super.key, this.confirmationHash, this.initialEmail});
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -30,6 +36,9 @@ class _LoginPageState extends State<LoginPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialEmail != null) {
+      _emailController.text = widget.initialEmail!;
+    }
 
     AppLog.d('🔑 LoginPage initialized');
     AppLog.d(
@@ -198,14 +207,21 @@ class _LoginPageState extends State<LoginPage> {
 
             final activeError = state.errorResponse?.errors?.active?.first;
             if (activeError == "userIsNotActive") {
-              final email = _emailController.text;
-              context.read<OtpVerificationBloc>().add(
-                    OtpVerificationEvent.resend(email: email),
-                  );
+              // Signed up but never entered the code. Send them to the OTP
+              // screen, which asks for a fresh code itself (so it can show
+              // the phone hint and cooldown from the reply), and remember the
+              // step so a relaunch returns there too. A deactivated (not
+              // pending) account gets `email: notFound` from that resend and
+              // is bounced back here with an explanation.
+              final email = _emailController.text.trim();
+              unawaited(
+                  getIt<PendingSignupStore>().recordPending(email: email));
               context.push(
                 "${PagesName.loginPage.path}/${PagesName.otpVerificationPage.path}",
                 extra: {
                   'email': email,
+                  'verificationType': VerificationType.registration,
+                  'sendOnOpen': true,
                 },
               );
               return;

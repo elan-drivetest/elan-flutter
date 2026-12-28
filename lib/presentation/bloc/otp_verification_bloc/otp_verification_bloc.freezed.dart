@@ -17,23 +17,24 @@ final _privateConstructorUsedError = UnsupportedError(
 /// @nodoc
 mixin _$OtpVerificationEvent {
   String get email => throw _privateConstructorUsedError;
+  bool get isForgotPassword => throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
     required TResult Function(String email, String otp, bool isForgotPassword)
         verify,
-    required TResult Function(String email) resend,
+    required TResult Function(String email, bool isForgotPassword) resend,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function(String email, String otp, bool isForgotPassword)? verify,
-    TResult? Function(String email)? resend,
+    TResult? Function(String email, bool isForgotPassword)? resend,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
     TResult Function(String email, String otp, bool isForgotPassword)? verify,
-    TResult Function(String email)? resend,
+    TResult Function(String email, bool isForgotPassword)? resend,
     required TResult orElse(),
   }) =>
       throw _privateConstructorUsedError;
@@ -70,7 +71,7 @@ abstract class $OtpVerificationEventCopyWith<$Res> {
           $Res Function(OtpVerificationEvent) then) =
       _$OtpVerificationEventCopyWithImpl<$Res, OtpVerificationEvent>;
   @useResult
-  $Res call({String email});
+  $Res call({String email, bool isForgotPassword});
 }
 
 /// @nodoc
@@ -90,12 +91,17 @@ class _$OtpVerificationEventCopyWithImpl<$Res,
   @override
   $Res call({
     Object? email = null,
+    Object? isForgotPassword = null,
   }) {
     return _then(_value.copyWith(
       email: null == email
           ? _value.email
           : email // ignore: cast_nullable_to_non_nullable
               as String,
+      isForgotPassword: null == isForgotPassword
+          ? _value.isForgotPassword
+          : isForgotPassword // ignore: cast_nullable_to_non_nullable
+              as bool,
     ) as $Val);
   }
 }
@@ -190,7 +196,7 @@ class _$VerifyImpl implements _Verify {
   TResult when<TResult extends Object?>({
     required TResult Function(String email, String otp, bool isForgotPassword)
         verify,
-    required TResult Function(String email) resend,
+    required TResult Function(String email, bool isForgotPassword) resend,
   }) {
     return verify(email, otp, isForgotPassword);
   }
@@ -199,7 +205,7 @@ class _$VerifyImpl implements _Verify {
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function(String email, String otp, bool isForgotPassword)? verify,
-    TResult? Function(String email)? resend,
+    TResult? Function(String email, bool isForgotPassword)? resend,
   }) {
     return verify?.call(email, otp, isForgotPassword);
   }
@@ -208,7 +214,7 @@ class _$VerifyImpl implements _Verify {
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
     TResult Function(String email, String otp, bool isForgotPassword)? verify,
-    TResult Function(String email)? resend,
+    TResult Function(String email, bool isForgotPassword)? resend,
     required TResult orElse(),
   }) {
     if (verify != null) {
@@ -258,6 +264,7 @@ abstract class _Verify implements OtpVerificationEvent {
   @override
   String get email;
   String get otp;
+  @override
   bool get isForgotPassword;
 
   /// Create a copy of OtpVerificationEvent
@@ -276,7 +283,7 @@ abstract class _$$ResendImplCopyWith<$Res>
       __$$ResendImplCopyWithImpl<$Res>;
   @override
   @useResult
-  $Res call({String email});
+  $Res call({String email, bool isForgotPassword});
 }
 
 /// @nodoc
@@ -293,12 +300,17 @@ class __$$ResendImplCopyWithImpl<$Res>
   @override
   $Res call({
     Object? email = null,
+    Object? isForgotPassword = null,
   }) {
     return _then(_$ResendImpl(
       email: null == email
           ? _value.email
           : email // ignore: cast_nullable_to_non_nullable
               as String,
+      isForgotPassword: null == isForgotPassword
+          ? _value.isForgotPassword
+          : isForgotPassword // ignore: cast_nullable_to_non_nullable
+              as bool,
     ));
   }
 }
@@ -306,14 +318,17 @@ class __$$ResendImplCopyWithImpl<$Res>
 /// @nodoc
 
 class _$ResendImpl implements _Resend {
-  const _$ResendImpl({required this.email});
+  const _$ResendImpl({required this.email, this.isForgotPassword = false});
 
   @override
   final String email;
+  @override
+  @JsonKey()
+  final bool isForgotPassword;
 
   @override
   String toString() {
-    return 'OtpVerificationEvent.resend(email: $email)';
+    return 'OtpVerificationEvent.resend(email: $email, isForgotPassword: $isForgotPassword)';
   }
 
   @override
@@ -321,11 +336,13 @@ class _$ResendImpl implements _Resend {
     return identical(this, other) ||
         (other.runtimeType == runtimeType &&
             other is _$ResendImpl &&
-            (identical(other.email, email) || other.email == email));
+            (identical(other.email, email) || other.email == email) &&
+            (identical(other.isForgotPassword, isForgotPassword) ||
+                other.isForgotPassword == isForgotPassword));
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, email);
+  int get hashCode => Object.hash(runtimeType, email, isForgotPassword);
 
   /// Create a copy of OtpVerificationEvent
   /// with the given fields replaced by the non-null parameter values.
@@ -340,29 +357,29 @@ class _$ResendImpl implements _Resend {
   TResult when<TResult extends Object?>({
     required TResult Function(String email, String otp, bool isForgotPassword)
         verify,
-    required TResult Function(String email) resend,
+    required TResult Function(String email, bool isForgotPassword) resend,
   }) {
-    return resend(email);
+    return resend(email, isForgotPassword);
   }
 
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function(String email, String otp, bool isForgotPassword)? verify,
-    TResult? Function(String email)? resend,
+    TResult? Function(String email, bool isForgotPassword)? resend,
   }) {
-    return resend?.call(email);
+    return resend?.call(email, isForgotPassword);
   }
 
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
     TResult Function(String email, String otp, bool isForgotPassword)? verify,
-    TResult Function(String email)? resend,
+    TResult Function(String email, bool isForgotPassword)? resend,
     required TResult orElse(),
   }) {
     if (resend != null) {
-      return resend(email);
+      return resend(email, isForgotPassword);
     }
     return orElse();
   }
@@ -400,10 +417,14 @@ class _$ResendImpl implements _Resend {
 }
 
 abstract class _Resend implements OtpVerificationEvent {
-  const factory _Resend({required final String email}) = _$ResendImpl;
+  const factory _Resend(
+      {required final String email,
+      final bool isForgotPassword}) = _$ResendImpl;
 
   @override
   String get email;
+  @override
+  bool get isForgotPassword;
 
   /// Create a copy of OtpVerificationEvent
   /// with the given fields replaced by the non-null parameter values.
@@ -420,6 +441,12 @@ mixin _$OtpVerificationState {
       throw _privateConstructorUsedError;
   String? get message => throw _privateConstructorUsedError;
   String? get token => throw _privateConstructorUsedError;
+
+  /// Masked phone from the latest send response (`phone_hint`).
+  String? get phoneHint => throw _privateConstructorUsedError;
+
+  /// When the server last confirmed it sent a code, as seen by this bloc.
+  DateTime? get sentAt => throw _privateConstructorUsedError;
 
   /// Create a copy of OtpVerificationState
   /// with the given fields replaced by the non-null parameter values.
@@ -438,7 +465,9 @@ abstract class $OtpVerificationStateCopyWith<$Res> {
       {OtpVerificationStatus status,
       VerificationErrorResponse? errorResponse,
       String? message,
-      String? token});
+      String? token,
+      String? phoneHint,
+      DateTime? sentAt});
 
   $VerificationErrorResponseCopyWith<$Res>? get errorResponse;
 }
@@ -463,6 +492,8 @@ class _$OtpVerificationStateCopyWithImpl<$Res,
     Object? errorResponse = freezed,
     Object? message = freezed,
     Object? token = freezed,
+    Object? phoneHint = freezed,
+    Object? sentAt = freezed,
   }) {
     return _then(_value.copyWith(
       status: null == status
@@ -481,6 +512,14 @@ class _$OtpVerificationStateCopyWithImpl<$Res,
           ? _value.token
           : token // ignore: cast_nullable_to_non_nullable
               as String?,
+      phoneHint: freezed == phoneHint
+          ? _value.phoneHint
+          : phoneHint // ignore: cast_nullable_to_non_nullable
+              as String?,
+      sentAt: freezed == sentAt
+          ? _value.sentAt
+          : sentAt // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
     ) as $Val);
   }
 
@@ -512,7 +551,9 @@ abstract class _$$OtpVerificationStateImplCopyWith<$Res>
       {OtpVerificationStatus status,
       VerificationErrorResponse? errorResponse,
       String? message,
-      String? token});
+      String? token,
+      String? phoneHint,
+      DateTime? sentAt});
 
   @override
   $VerificationErrorResponseCopyWith<$Res>? get errorResponse;
@@ -535,6 +576,8 @@ class __$$OtpVerificationStateImplCopyWithImpl<$Res>
     Object? errorResponse = freezed,
     Object? message = freezed,
     Object? token = freezed,
+    Object? phoneHint = freezed,
+    Object? sentAt = freezed,
   }) {
     return _then(_$OtpVerificationStateImpl(
       status: null == status
@@ -553,6 +596,14 @@ class __$$OtpVerificationStateImplCopyWithImpl<$Res>
           ? _value.token
           : token // ignore: cast_nullable_to_non_nullable
               as String?,
+      phoneHint: freezed == phoneHint
+          ? _value.phoneHint
+          : phoneHint // ignore: cast_nullable_to_non_nullable
+              as String?,
+      sentAt: freezed == sentAt
+          ? _value.sentAt
+          : sentAt // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
     ));
   }
 }
@@ -564,7 +615,9 @@ class _$OtpVerificationStateImpl implements _OtpVerificationState {
       {this.status = OtpVerificationStatus.initial,
       this.errorResponse,
       this.message,
-      this.token});
+      this.token,
+      this.phoneHint,
+      this.sentAt});
 
   @override
   @JsonKey()
@@ -576,9 +629,17 @@ class _$OtpVerificationStateImpl implements _OtpVerificationState {
   @override
   final String? token;
 
+  /// Masked phone from the latest send response (`phone_hint`).
+  @override
+  final String? phoneHint;
+
+  /// When the server last confirmed it sent a code, as seen by this bloc.
+  @override
+  final DateTime? sentAt;
+
   @override
   String toString() {
-    return 'OtpVerificationState(status: $status, errorResponse: $errorResponse, message: $message, token: $token)';
+    return 'OtpVerificationState(status: $status, errorResponse: $errorResponse, message: $message, token: $token, phoneHint: $phoneHint, sentAt: $sentAt)';
   }
 
   @override
@@ -590,12 +651,15 @@ class _$OtpVerificationStateImpl implements _OtpVerificationState {
             (identical(other.errorResponse, errorResponse) ||
                 other.errorResponse == errorResponse) &&
             (identical(other.message, message) || other.message == message) &&
-            (identical(other.token, token) || other.token == token));
+            (identical(other.token, token) || other.token == token) &&
+            (identical(other.phoneHint, phoneHint) ||
+                other.phoneHint == phoneHint) &&
+            (identical(other.sentAt, sentAt) || other.sentAt == sentAt));
   }
 
   @override
-  int get hashCode =>
-      Object.hash(runtimeType, status, errorResponse, message, token);
+  int get hashCode => Object.hash(
+      runtimeType, status, errorResponse, message, token, phoneHint, sentAt);
 
   /// Create a copy of OtpVerificationState
   /// with the given fields replaced by the non-null parameter values.
@@ -613,7 +677,9 @@ abstract class _OtpVerificationState implements OtpVerificationState {
       {final OtpVerificationStatus status,
       final VerificationErrorResponse? errorResponse,
       final String? message,
-      final String? token}) = _$OtpVerificationStateImpl;
+      final String? token,
+      final String? phoneHint,
+      final DateTime? sentAt}) = _$OtpVerificationStateImpl;
 
   @override
   OtpVerificationStatus get status;
@@ -623,6 +689,14 @@ abstract class _OtpVerificationState implements OtpVerificationState {
   String? get message;
   @override
   String? get token;
+
+  /// Masked phone from the latest send response (`phone_hint`).
+  @override
+  String? get phoneHint;
+
+  /// When the server last confirmed it sent a code, as seen by this bloc.
+  @override
+  DateTime? get sentAt;
 
   /// Create a copy of OtpVerificationState
   /// with the given fields replaced by the non-null parameter values.

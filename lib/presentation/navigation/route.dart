@@ -9,6 +9,7 @@ import 'package:elan/presentation/bloc/location_bloc/location_bloc.dart';
 import 'package:elan/presentation/bloc/referral_summary_bloc/referral_summary_bloc.dart';
 import 'package:elan/presentation/bloc/ride_route_bloc/ride_route_bloc.dart';
 import 'package:elan/presentation/bloc/registration_bloc/registration_bloc.dart';
+import 'package:elan/presentation/bloc/email_check_cubit/email_check_cubit.dart';
 import 'package:elan/presentation/bloc/reset_password_bloc/reset_password_bloc.dart';
 import 'package:elan/presentation/bloc/earnings_summary_bloc/earnings_summary_bloc.dart';
 import 'package:elan/presentation/ui/pages/add_license_page/add_license_page.dart';
@@ -185,17 +186,26 @@ final GoRouter router = GoRouter(
       path: PagesName.loginPage.path,
       builder: (context, state) {
         final hash = state.uri.queryParameters['hash'];
-        return BlocProvider(
-          create: (context) => getIt<OtpVerificationBloc>(),
-          child: LoginPage(confirmationHash: hash),
-        );
+        // Optional prefill, e.g. from the signup email check's "Sign in" or
+        // the OTP screen's "no longer pending" hand-off.
+        final extra = state.extra;
+        final email = extra is Map ? extra['email'] as String? : null;
+        return LoginPage(confirmationHash: hash, initialEmail: email);
       },
       routes: [
         GoRoute(
           path: PagesName.registrationPage.path,
-          builder: (context, state) => BlocProvider(
-              create: (context) => getIt<RegistrationBloc>(),
-              child: const RegistrationPage()),
+          builder: (context, state) {
+            final extra = state.extra;
+            final email = extra is Map ? extra['email'] as String? : null;
+            return MultiBlocProvider(
+              providers: [
+                BlocProvider(create: (context) => getIt<RegistrationBloc>()),
+                BlocProvider(create: (context) => getIt<EmailCheckCubit>()),
+              ],
+              child: RegistrationPage(initialEmail: email),
+            );
+          },
         ),
         GoRoute(
           path: PagesName.forgetPasswordPage.path,
@@ -212,6 +222,9 @@ final GoRouter router = GoRouter(
             final verificationType = extra['verificationType'] as VerificationType? ?? VerificationType.registration;
             final message = extra['message'] as String?;
             final phoneHint = extra['phoneHint'] as String?;
+            final lastSentAt = extra['lastSentAt'] as DateTime?;
+            final resumed = extra['resumed'] as bool? ?? false;
+            final sendOnOpen = extra['sendOnOpen'] as bool? ?? false;
             return BlocProvider(
               create: (context) => getIt<OtpVerificationBloc>(),
               child: OtpVerificationPage(
@@ -219,6 +232,9 @@ final GoRouter router = GoRouter(
                 verificationType: verificationType,
                 message: message,
                 phoneHint: phoneHint,
+                lastSentAt: lastSentAt,
+                resumed: resumed,
+                sendOnOpen: sendOnOpen,
               ),
             );
           },

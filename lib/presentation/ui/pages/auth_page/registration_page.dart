@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:elan/core/endpoints/api_endpoints.dart';
 import 'package:elan/presentation/navigation/page_name.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -7,13 +9,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:elan/core/error/signup_error.dart';
+import 'package:elan/core/signup/email_status.dart';
+import 'package:elan/core/signup/pending_signup_store.dart';
+import 'package:elan/injection.dart';
+import 'package:elan/presentation/bloc/email_check_cubit/email_check_cubit.dart';
 import 'package:elan/presentation/bloc/registration_bloc/registration_bloc.dart';
 import 'package:elan/presentation/ui/pages/auth_page/otp_verification_page.dart';
 import 'package:elan/core/validatator/canadian_phone.dart';
 import 'package:elan/presentation/ui/widgets/common/canadian_phone_field.dart';
 
 class RegistrationPage extends StatefulWidget {
-  const RegistrationPage({super.key});
+  const RegistrationPage({super.key, this.initialEmail});
+
+  /// Prefill for the email field; the live check runs on it immediately.
+  final String? initialEmail;
 
   @override
   State<RegistrationPage> createState() => _RegistrationPageState();
@@ -27,6 +36,7 @@ class _RegistrationPageState extends State<RegistrationPage>
   bool _obscureConfirmPassword = true;
 
   final _passwordFocusNode = FocusNode();
+  final _emailFocusNode = FocusNode();
   final _confirmPasswordFocusNode = FocusNode();
 
   late AnimationController _shakeController;
@@ -83,6 +93,24 @@ class _RegistrationPageState extends State<RegistrationPage>
     _clearServerErrorOnEdit(_drivingSchoolController, 'driving_school_name');
     _clearServerErrorOnEdit(_referralCodeController, 'referral_code');
 
+    // Live email check: debounced on typing, immediate on blur. Runs in its
+    // own cubit so it never touches the form's validator state.
+    final emailCheck = context.read<EmailCheckCubit>();
+    _emailController.addListener(
+        () => emailCheck.emailChanged(_emailController.text));
+    _emailFocusNode.addListener(() {
+      if (!_emailFocusNode.hasFocus) {
+        emailCheck.emailBlurred(_emailController.text);
+      }
+    });
+    final initial = widget.initialEmail?.trim();
+    if (initial != null && initial.isNotEmpty) {
+      _emailController.text = initial;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) emailCheck.emailBlurred(initial);
+      });
+    }
+
     _passwordFocusNode.addListener(() {
       if (!_passwordFocusNode.hasFocus) {
         if (mounted) setState(() => _obscurePassword = true);
@@ -133,6 +161,7 @@ class _RegistrationPageState extends State<RegistrationPage>
     _referralCodeController.dispose();
 
     _passwordFocusNode.dispose();
+    _emailFocusNode.dispose();
     _confirmPasswordFocusNode.dispose();
     _shakeController.dispose();
 
@@ -166,6 +195,13 @@ class _RegistrationPageState extends State<RegistrationPage>
     FocusScope.of(context).unfocus();
     if (_currentStep == 0) {
       if (_formKey1.currentState!.validate()) {
+        final check = _emailCheckFor(_emailController.text);
+        if (check != null && check.blocksSignup) {
+          setState(() => _stepHint = check.status == EmailStatus.active
+              ? 'This email already has an account — sign in instead.'
+              : 'Please use a different email to continue.');
+          return;
+        }
         setState(() {
           _stepHint = null;
           _currentStep = 1;
@@ -205,6 +241,35 @@ class _RegistrationPageState extends State<RegistrationPage>
     }
   }
 
+  /// The live check's answer, only if it is about exactly what's in the field.
+  EmailStatusResult? _emailCheckFor(String text) {
+    final r = context.read<EmailCheckCubit>().state.result;
+    if (r == null) return null;
+    return normalizeEmail(r.email) == normalizeEmail(text) ? r : null;
+  }
+
+  /// "Continue verification" for a pending email: the OTP screen asks for a
+  /// fresh code on open (and handles the 60s cooldown if one just went out).
+  void _continueVerification(EmailStatusResult r) {
+    final email = _emailController.text.trim();
+    unawaited(getIt<PendingSignupStore>().recordPending(email: email));
+    context.read<EmailCheckCubit>().invalidate(email);
+    context.push(
+      '${PagesName.loginPage.path}/${PagesName.otpVerificationPage.path}',
+      extra: {
+        'email': email,
+        'verificationType': VerificationType.registration,
+        'phoneHint': r.phoneHint,
+        'sendOnOpen': true,
+      },
+    );
+  }
+
+  void _goToSignIn() {
+    context.go(PagesName.loginPage.path,
+        extra: {'email': _emailController.text.trim()});
+  }
+
   void _previousStep() {
     if (_isSubmitting) return;
     if (_currentStep == 1) {
@@ -242,12 +307,17 @@ class _RegistrationPageState extends State<RegistrationPage>
               'verificationType': VerificationType.registration,
               'message': state.message,
               'phoneHint': state.phoneHint,
+              // A code was just sent: start the resend cooldown from now.
+              'lastSentAt': DateTime.now(),
             },
           );
         }
 
         if (state.status == RegistrationStatus.error) {
           final error = state.error ?? SignupError.unexpected();
+          // The server disagreed with (or never answered) the live check;
+          // don't keep showing a stale "available".
+          context.read<EmailCheckCubit>().invalidate(_emailController.text);
           setState(() {
             _submitError = error;
             _serverFieldErrors = error.fieldErrors;
@@ -363,6 +433,8 @@ class _RegistrationPageState extends State<RegistrationPage>
           _inputField(
             'Email',
             _emailController,
+            focusNode: _emailFocusNode,
+            bottomPadding: 6,
             prefixIcon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
@@ -376,6 +448,7 @@ class _RegistrationPageState extends State<RegistrationPage>
               return null;
             },
           ),
+          _emailStatusLine(),
           Padding(
             padding: const EdgeInsets.only(bottom: 20),
             child: CanadianPhoneField(
@@ -690,9 +763,10 @@ class _RegistrationPageState extends State<RegistrationPage>
     bool readOnly = false,
     VoidCallback? onTap,
     String? forceErrorText,
+    double bottomPadding = 20,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
+      padding: EdgeInsets.only(bottom: bottomPadding),
       child: TextFormField(
         controller: controller,
         forceErrorText: forceErrorText,
@@ -820,6 +894,72 @@ class _RegistrationPageState extends State<RegistrationPage>
     );
   }
 
+  /// One line under the email field from the live check, with the obvious
+  /// next step where there is one. Hidden while the server-side email error
+  /// is showing, so the two never stack.
+  Widget _emailStatusLine() {
+    return BlocBuilder<EmailCheckCubit, EmailCheckState>(
+      builder: (context, state) {
+        Widget body = const SizedBox(height: 14);
+        final r = state.result;
+        if (_serverFieldErrors.containsKey('email')) {
+          body = const SizedBox(height: 14);
+        } else if (state.checking) {
+          body = Row(children: [
+            const SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 1.5)),
+            const SizedBox(width: 8),
+            Text('Checking email…',
+                style: TextStyle(color: Colors.grey[600], fontSize: 12)),
+          ]);
+        } else if (r != null &&
+            r.message != null &&
+            normalizeEmail(r.email) == normalizeEmail(_emailController.text)) {
+          final ok = r.status == EmailStatus.available;
+          final color = ok
+              ? const Color(0xFF2E7D32)
+              : r.status == EmailStatus.otherAccountType
+                  ? Theme.of(context).colorScheme.error
+                  : const Color(0xFF9A6700);
+          final action = switch (r.status) {
+            EmailStatus.active =>
+              TextButton(onPressed: _goToSignIn, child: const Text('Sign in')),
+            EmailStatus.pendingVerification => TextButton(
+                onPressed: () => _continueVerification(r),
+                child: const Text('Continue verification')),
+            _ => null,
+          };
+          body = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(ok ? Icons.check_circle_outline : Icons.info_outline,
+                      size: 16, color: color),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(r.message!,
+                        key: const Key('email_status_message'),
+                        style: TextStyle(color: color, fontSize: 12.5)),
+                  ),
+                ],
+              ),
+              if (action != null)
+                Align(alignment: Alignment.centerRight, child: action),
+            ],
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 14),
+          child: body,
+        );
+      },
+    );
+  }
+
   /// Persistent, readable error for the last submit. Offers the obvious next
   /// step where there is one (sign in, for an email that's already registered).
   Widget _errorBanner(SignupError error) {
@@ -828,6 +968,8 @@ class _RegistrationPageState extends State<RegistrationPage>
       SignupErrorKind.network => Icons.wifi_off,
       SignupErrorKind.timeout => Icons.hourglass_bottom,
       SignupErrorKind.rateLimited => Icons.timer_outlined,
+      SignupErrorKind.tooManyCodes => Icons.timer_outlined,
+      SignupErrorKind.codeNotSent => Icons.sms_failed_outlined,
       _ => Icons.error_outline,
     };
     return Container(
@@ -856,6 +998,16 @@ class _RegistrationPageState extends State<RegistrationPage>
               ),
             ],
           ),
+          if (error.accountIsPending)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => _continueVerification(EmailStatusResult(
+                    email: _emailController.text.trim(),
+                    status: EmailStatus.pendingVerification)),
+                child: const Text('Continue verification'),
+              ),
+            ),
           if (error.kind == SignupErrorKind.duplicateEmail ||
               error.kind == SignupErrorKind.timeout)
             Align(

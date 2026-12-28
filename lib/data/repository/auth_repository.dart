@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:elan/core/error/signup_error.dart';
+import 'package:elan/core/signup/email_status.dart';
 import 'package:elan/data/api_service/auth_api_service.dart';
 import 'package:elan/domain/error_response/error_response.dart';
 import 'package:elan/domain/login_error_response/login_error_response.dart';
@@ -25,6 +26,9 @@ abstract class AuthRepository {
   Future<Either<VerificationErrorResponse, Response<dynamic>>> verifyOtp({required String email, required String otp});
   Future<Either<VerificationErrorResponse, Response<dynamic>>> resendOtp({required String email});
   Future<Either<VerificationErrorResponse, Response<dynamic>>> verifyForgotPasswordOtp({required String email, required String otp});
+  Future<Either<VerificationErrorResponse, Response<dynamic>>> resendForgotPasswordOtp({required String email});
+  Future<EmailStatusResponse> checkEmailStatus(
+      {required String email, CancelToken? cancelToken});
 }
 
 @LazySingleton(as: AuthRepository)
@@ -76,5 +80,17 @@ class IAuthRepository extends AuthRepository {
   @override
   Future<Either<VerificationErrorResponse, Response>> verifyForgotPasswordOtp({required String email, required String otp}) {
     return authApiService.verifyForgotPasswordOtp(email: email, otp: otp);
+  }
+
+  @override
+  Future<Either<VerificationErrorResponse, Response>> resendForgotPasswordOtp({required String email}) {
+    return authApiService.resendForgotPasswordOtp(email: email);
+  }
+
+  @override
+  Future<EmailStatusResponse> checkEmailStatus(
+      {required String email, CancelToken? cancelToken}) {
+    return authApiService.checkEmailStatus(
+        email: email, cancelToken: cancelToken);
   }
 }

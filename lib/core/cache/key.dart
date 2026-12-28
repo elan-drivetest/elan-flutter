@@ -59,7 +59,15 @@ enum Key {
   /// The instructor has read the background-location disclosure and tapped
   /// Continue. Google Play requires this in-app disclosure **before** any
   /// location permission prompt; no prompt may be shown until it is set.
-  locationDisclosureAccepted("LOCATION_DISCLOSURE_ACCEPTED");
+  locationDisclosureAccepted("LOCATION_DISCLOSURE_ACCEPTED"),
+
+  /// A signup whose OTP has not been verified yet, as JSON (`PendingSignup`).
+  ///
+  /// Written when register returns 200 (or login says `userIsNotActive`),
+  /// cleared on successful verify, on "start over", and whenever any session
+  /// is adopted. Lets a relaunch return the instructor to the code screen
+  /// instead of stranding the account in `PENDING_VERIFICATION`.
+  pendingSignup("PENDING_SIGNUP");
 
   final String keyValue;
 

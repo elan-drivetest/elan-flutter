@@ -481,6 +481,7 @@ RegistrationState _$RegistrationStateFromJson(Map<String, dynamic> json) {
 mixin _$RegistrationState {
   RegistrationStatus get status =>
       throw _privateConstructorUsedError; // Transient UI state; never persisted, so it is kept out of JSON.
+// ignore: invalid_annotation_target
   @JsonKey(includeFromJson: false, includeToJson: false)
   SignupError? get error => throw _privateConstructorUsedError;
   int? get statusCode => throw _privateConstructorUsedError;
@@ -635,6 +636,7 @@ class _$RegistrationStateImpl implements _RegistrationState {
   @JsonKey()
   final RegistrationStatus status;
 // Transient UI state; never persisted, so it is kept out of JSON.
+// ignore: invalid_annotation_target
   @override
   @JsonKey(includeFromJson: false, includeToJson: false)
   final SignupError? error;
@@ -703,6 +705,7 @@ abstract class _RegistrationState implements RegistrationState {
   @override
   RegistrationStatus
       get status; // Transient UI state; never persisted, so it is kept out of JSON.
+// ignore: invalid_annotation_target
   @override
   @JsonKey(includeFromJson: false, includeToJson: false)
   SignupError? get error;

@@ -67,6 +67,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   /// Adopt a session the server has just handed us.
   Future<void> _adoptSession() async {
     await cacheManager.setHasSession();
+    // Any working session makes an unfinished signup on this device moot —
+    // otherwise abandoning signup A, signing in as B and logging out would
+    // land the next launch on A's code screen.
+    try {
+      await cacheManager.clearPendingSignup();
+    } catch (e) {
+      AppLog.e('clearPendingSignup failed: $e');
+    }
     cookieRefreshService.startPeriodicRefresh();
   }
 

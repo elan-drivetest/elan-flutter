@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:elan/core/endpoints/api_endpoints.dart';
 import 'package:elan/core/error/api_error_mapper.dart';
 import 'package:elan/core/error/signup_error.dart';
+import 'package:elan/core/signup/email_status.dart';
 import 'package:elan/domain/error_response/error_response.dart';
 import 'package:elan/domain/login_error_response/login_error_response.dart';
 import 'package:elan/domain/refresh_error_response/refresh_error_response.dart';
@@ -227,6 +228,58 @@ class IAuthApiService extends AuthApiService {
     } on DioException catch (e) {
       AppLog.d('❌ verifyForgotPasswordOtp failed: ${e.response}');
       return left(checkVerificationErrorResponse(e));
+    }
+  }
+
+  @override
+  Future<Either<VerificationErrorResponse, Response>> resendForgotPasswordOtp(
+      {required String email}) async {
+    try {
+      final response = await dio.post(
+        ApiEndpoints.baseUrl + ApiEndpoints.resetPasswordUrl,
+        data: jsonEncode({"email": email}),
+      );
+      return right(response);
+    } on DioException catch (e) {
+      return left(checkVerificationErrorResponse(e));
+    }
+  }
+
+  @override
+  Future<EmailStatusResponse> checkEmailStatus(
+      {required String email, CancelToken? cancelToken}) async {
+    try {
+      // queryParameters, not string concatenation: the form accepts
+      // `name+tag@…`, and an unencoded `+` arrives as a space.
+      final response = await dio.get(
+        ApiEndpoints.baseUrl + ApiEndpoints.instructorEmailStatusUrl,
+        queryParameters: {'email': email},
+        cancelToken: cancelToken,
+      );
+      return EmailStatusResponse(
+          EmailStatusResult.fromJson(email, response.data));
+    } on DioException catch (e) {
+      final code = e.response?.statusCode;
+      AppLog.d('email_status -> ${e.type} $code');
+      final EmailStatusFailure failure;
+      if (e.type == DioExceptionType.cancel) {
+        failure = EmailStatusFailure.cancelled;
+      } else if (code == 429) {
+        failure = EmailStatusFailure.rateLimited;
+      } else if (code == null) {
+        failure = EmailStatusFailure.network;
+      } else {
+        failure = EmailStatusFailure.server;
+      }
+      return EmailStatusResponse(
+        EmailStatusResult.unknown(email),
+        failure: failure,
+        retryAfter: SignupError.parseRetryAfter(
+            e.response?.headers.value('retry-after')),
+      );
+    } catch (e) {
+      return EmailStatusResponse(EmailStatusResult.unknown(email),
+          failure: EmailStatusFailure.server);
     }
   }
 }

@@ -24,12 +24,17 @@ class VerificationErrors with _$VerificationErrors {
   const factory VerificationErrors({
     @JsonKey(name: "otp") List<String>? otp,
     @JsonKey(name: "email") List<String>? email,
+
+    /// `userIsNotActive` — the account is suspended/deactivated, not pending.
+    // ignore: invalid_annotation_target
+    @JsonKey(name: "active") List<String>? active,
   }) = _VerificationErrors;
 
   factory VerificationErrors._fromJson(Map<String, dynamic> json) {
     return VerificationErrors(
       otp: _normalizeField(json['otp']),
       email: _normalizeField(json['email']),
+      active: _normalizeField(json['active']),
     );
   }
 
@@ -45,6 +50,7 @@ class VerificationErrors with _$VerificationErrors {
     return {
       'otp': instance.otp,
       'email': instance.email,
+      'active': instance.active,
     };
   }
 }

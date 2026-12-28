@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:elan/core/error/signup_error.dart';
 import 'package:elan/core/log/app_log.dart';
+import 'package:elan/core/signup/pending_signup_store.dart';
 import 'package:elan/data/repository/auth_repository.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
@@ -14,8 +15,10 @@ part 'registration_bloc.g.dart';
 @injectable
 class RegistrationBloc extends Bloc<RegistrationEvent, RegistrationState> {
   final AuthRepository repository;
+  final PendingSignupStore pendingSignupStore;
 
-  RegistrationBloc(this.repository) : super(const RegistrationState()) {
+  RegistrationBloc(this.repository, this.pendingSignupStore)
+      : super(const RegistrationState()) {
     // `droppable` ignores a second submit while the first is in flight (a
     // double tap, or the keyboard "done" on the referral field racing the
     // button). Two concurrent registers burn the 5/hour throttle twice and the
@@ -46,8 +49,14 @@ class RegistrationBloc extends Bloc<RegistrationEvent, RegistrationState> {
         },
       );
 
-      result.fold(
-        (SignupError error) {
+      await result.fold(
+        (SignupError error) async {
+          if (error.accountIsPending) {
+            // Server kept the signup (pending) but didn't text a code: make
+            // a relaunch resume it, without claiming a code went out.
+            await pendingSignupStore.recordPending(email: event.email);
+            if (emit.isDone) return;
+          }
           emit(
             state.copyWith(
               status: RegistrationStatus.error,
@@ -56,14 +65,23 @@ class RegistrationBloc extends Bloc<RegistrationEvent, RegistrationState> {
             ),
           );
         },
-        (response) {
+        (response) async {
           final data = response.data;
+          final phoneHint =
+              data is Map ? data['phone_hint']?.toString() : null;
+          // Persist *before* navigating, so killing the app on the OTP screen
+          // (or even mid-transition) still resumes there on the next launch.
+          // A resumed pending signup (backend re-sends the code for a still
+          // pending email) lands here too and simply refreshes the record.
+          await pendingSignupStore.recordCodeSent(
+              email: event.email, phoneHint: phoneHint);
+          if (emit.isDone) return;
           emit(
             state.copyWith(
               status: RegistrationStatus.success,
               error: null,
               message: data is Map ? data['message']?.toString() : null,
-              phoneHint: data is Map ? data['phone_hint']?.toString() : null,
+              phoneHint: phoneHint,
             ),
           );
         },

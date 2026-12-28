@@ -12,6 +12,27 @@ enum LaunchDestination {
   onboarding,
 
   login,
+
+  /// No session, but this device has an unfinished signup (< 24h old): go
+  /// back to the OTP screen for it.
+  verifySignup,
+}
+
+/// What the splash knows about an unfinished signup on this device.
+enum PendingSignupLaunchState {
+  /// Storage hasn't answered yet.
+  unknown,
+
+  /// Nothing pending (or the record was unreadable).
+  none,
+
+  /// A pending signup within its resume window.
+  resumable,
+
+  /// A pending signup older than `PendingSignup.ttl`. Treated like [none] for
+  /// routing; the splash clears it, and the signup form's live email check
+  /// will offer "Continue verification" if the account is still pending.
+  expired,
 }
 
 /// Resolves the launch destination from the two checks a cold start runs.
@@ -30,6 +51,7 @@ enum LaunchDestination {
 LaunchDestination resolveLaunchDestination({
   required AuthStatus authStatus,
   required bool? hasSeenOnboarding,
+  PendingSignupLaunchState pendingSignup = PendingSignupLaunchState.none,
 }) {
   // A signed-in instructor never sees onboarding, first launch or not. Checked
   // before the flag is even consulted: that ordering *is* the fix.
@@ -43,6 +65,14 @@ LaunchDestination resolveLaunchDestination({
     case AuthStatus.refreshFailed:
     case AuthStatus.error:
     case AuthStatus.logout:
+      // An unfinished signup outranks login and onboarding: closing the app on
+      // the code screen must not strand the account in PENDING_VERIFICATION.
+      if (pendingSignup == PendingSignupLaunchState.unknown) {
+        return LaunchDestination.undecided;
+      }
+      if (pendingSignup == PendingSignupLaunchState.resumable) {
+        return LaunchDestination.verifySignup;
+      }
       // Waiting rather than defaulting: guessing "seen" would flash the login
       // screen over the carousel on a slow storage read, and guessing "unseen"
       // would show the carousel to a returning user for a frame.

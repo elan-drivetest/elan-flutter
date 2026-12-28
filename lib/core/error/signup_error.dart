@@ -32,6 +32,15 @@ enum SignupErrorKind {
   /// `5xx` — our fault, not the user's.
   server,
 
+  /// `503 { errors: { otp: 'otpSendFailed' } }` — the account was created (or
+  /// resumed) and is pending, but the SMS didn't go out. Retrying submit or
+  /// "Continue verification" (resend) both work.
+  codeNotSent,
+
+  /// `422 { errors: { otp: 'otpTooManyRequests' } }` — 5 codes/user/hour. The
+  /// details are saved and the account is pending; only the text is withheld.
+  tooManyCodes,
+
   /// Anything else (unmapped 4xx, unexpected exception).
   unknown,
 }
@@ -110,6 +119,27 @@ class SignupError {
   static const String validationMessage =
       'Some details need fixing — check the highlighted fields.';
 
+  static const String codeNotSentMessage =
+      "Your details are saved, but we couldn't text your verification code. "
+      'Tap "Continue verification" to try sending it again.';
+
+  static const String tooManyCodesMessage =
+      'Your details are saved, but too many codes were sent to this account '
+      'recently. Please wait up to an hour, then tap "Continue verification".';
+
+  /// Whether the server kept the signup as pending despite the error, so the
+  /// right next step is the OTP screen rather than resubmitting.
+  bool get accountIsPending =>
+      kind == SignupErrorKind.codeNotSent ||
+      kind == SignupErrorKind.tooManyCodes;
+
+  static String? _otpCode(dynamic body) {
+    final map = _asMap(body);
+    final errors = map?['errors'];
+    if (errors is! Map) return null;
+    return _firstMessage(errors['otp'])?.toLowerCase();
+  }
+
   factory SignupError.unexpected() => const SignupError(
         kind: SignupErrorKind.unknown,
         message: FriendlyErrorMessages.generic,
@@ -155,6 +185,22 @@ class SignupError {
     required dynamic body,
     String? retryAfterHeader,
   }) {
+    final otpCode = _otpCode(body);
+    if (otpCode == 'otpsendfailed') {
+      return SignupError(
+        kind: SignupErrorKind.codeNotSent,
+        statusCode: statusCode,
+        message: codeNotSentMessage,
+      );
+    }
+    if (otpCode == 'otptoomanyrequests') {
+      return SignupError(
+        kind: SignupErrorKind.tooManyCodes,
+        statusCode: statusCode,
+        message: tooManyCodesMessage,
+      );
+    }
+
     if (statusCode == 429) {
       final wait = parseRetryAfter(retryAfterHeader);
       return SignupError(

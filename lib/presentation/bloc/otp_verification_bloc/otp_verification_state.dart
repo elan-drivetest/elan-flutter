@@ -9,5 +9,11 @@ class OtpVerificationState with _$OtpVerificationState {
     VerificationErrorResponse? errorResponse,
     String? message,
     String? token,
+
+    /// Masked phone from the latest send response (`phone_hint`).
+    String? phoneHint,
+
+    /// When the server last confirmed it sent a code, as seen by this bloc.
+    DateTime? sentAt,
   }) = _OtpVerificationState;
 }

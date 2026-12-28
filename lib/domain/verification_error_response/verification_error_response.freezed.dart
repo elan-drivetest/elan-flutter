@@ -274,6 +274,10 @@ mixin _$VerificationErrors {
   @JsonKey(name: "email")
   List<String>? get email => throw _privateConstructorUsedError;
 
+  /// `userIsNotActive` — the account is suspended/deactivated, not pending.
+  @JsonKey(name: "active")
+  List<String>? get active => throw _privateConstructorUsedError;
+
   /// Create a copy of VerificationErrors
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -289,7 +293,8 @@ abstract class $VerificationErrorsCopyWith<$Res> {
   @useResult
   $Res call(
       {@JsonKey(name: "otp") List<String>? otp,
-      @JsonKey(name: "email") List<String>? email});
+      @JsonKey(name: "email") List<String>? email,
+      @JsonKey(name: "active") List<String>? active});
 }
 
 /// @nodoc
@@ -309,6 +314,7 @@ class _$VerificationErrorsCopyWithImpl<$Res, $Val extends VerificationErrors>
   $Res call({
     Object? otp = freezed,
     Object? email = freezed,
+    Object? active = freezed,
   }) {
     return _then(_value.copyWith(
       otp: freezed == otp
@@ -318,6 +324,10 @@ class _$VerificationErrorsCopyWithImpl<$Res, $Val extends VerificationErrors>
       email: freezed == email
           ? _value.email
           : email // ignore: cast_nullable_to_non_nullable
+              as List<String>?,
+      active: freezed == active
+          ? _value.active
+          : active // ignore: cast_nullable_to_non_nullable
               as List<String>?,
     ) as $Val);
   }
@@ -333,7 +343,8 @@ abstract class _$$VerificationErrorsImplCopyWith<$Res>
   @useResult
   $Res call(
       {@JsonKey(name: "otp") List<String>? otp,
-      @JsonKey(name: "email") List<String>? email});
+      @JsonKey(name: "email") List<String>? email,
+      @JsonKey(name: "active") List<String>? active});
 }
 
 /// @nodoc
@@ -351,6 +362,7 @@ class __$$VerificationErrorsImplCopyWithImpl<$Res>
   $Res call({
     Object? otp = freezed,
     Object? email = freezed,
+    Object? active = freezed,
   }) {
     return _then(_$VerificationErrorsImpl(
       otp: freezed == otp
@@ -361,6 +373,10 @@ class __$$VerificationErrorsImplCopyWithImpl<$Res>
           ? _value._email
           : email // ignore: cast_nullable_to_non_nullable
               as List<String>?,
+      active: freezed == active
+          ? _value._active
+          : active // ignore: cast_nullable_to_non_nullable
+              as List<String>?,
     ));
   }
 }
@@ -370,9 +386,11 @@ class __$$VerificationErrorsImplCopyWithImpl<$Res>
 class _$VerificationErrorsImpl implements _VerificationErrors {
   const _$VerificationErrorsImpl(
       {@JsonKey(name: "otp") final List<String>? otp,
-      @JsonKey(name: "email") final List<String>? email})
+      @JsonKey(name: "email") final List<String>? email,
+      @JsonKey(name: "active") final List<String>? active})
       : _otp = otp,
-        _email = email;
+        _email = email,
+        _active = active;
 
   final List<String>? _otp;
   @override
@@ -396,9 +414,23 @@ class _$VerificationErrorsImpl implements _VerificationErrors {
     return EqualUnmodifiableListView(value);
   }
 
+  /// `userIsNotActive` — the account is suspended/deactivated, not pending.
+  final List<String>? _active;
+
+  /// `userIsNotActive` — the account is suspended/deactivated, not pending.
+  @override
+  @JsonKey(name: "active")
+  List<String>? get active {
+    final value = _active;
+    if (value == null) return null;
+    if (_active is EqualUnmodifiableListView) return _active;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(value);
+  }
+
   @override
   String toString() {
-    return 'VerificationErrors(otp: $otp, email: $email)';
+    return 'VerificationErrors(otp: $otp, email: $email, active: $active)';
   }
 
   @override
@@ -407,14 +439,16 @@ class _$VerificationErrorsImpl implements _VerificationErrors {
         (other.runtimeType == runtimeType &&
             other is _$VerificationErrorsImpl &&
             const DeepCollectionEquality().equals(other._otp, _otp) &&
-            const DeepCollectionEquality().equals(other._email, _email));
+            const DeepCollectionEquality().equals(other._email, _email) &&
+            const DeepCollectionEquality().equals(other._active, _active));
   }
 
   @override
   int get hashCode => Object.hash(
       runtimeType,
       const DeepCollectionEquality().hash(_otp),
-      const DeepCollectionEquality().hash(_email));
+      const DeepCollectionEquality().hash(_email),
+      const DeepCollectionEquality().hash(_active));
 
   /// Create a copy of VerificationErrors
   /// with the given fields replaced by the non-null parameter values.
@@ -429,7 +463,8 @@ class _$VerificationErrorsImpl implements _VerificationErrors {
 abstract class _VerificationErrors implements VerificationErrors {
   const factory _VerificationErrors(
           {@JsonKey(name: "otp") final List<String>? otp,
-          @JsonKey(name: "email") final List<String>? email}) =
+          @JsonKey(name: "email") final List<String>? email,
+          @JsonKey(name: "active") final List<String>? active}) =
       _$VerificationErrorsImpl;
 
   @override
@@ -438,6 +473,11 @@ abstract class _VerificationErrors implements VerificationErrors {
   @override
   @JsonKey(name: "email")
   List<String>? get email;
+
+  /// `userIsNotActive` — the account is suspended/deactivated, not pending.
+  @override
+  @JsonKey(name: "active")
+  List<String>? get active;
 
   /// Create a copy of VerificationErrors
   /// with the given fields replaced by the non-null parameter values.

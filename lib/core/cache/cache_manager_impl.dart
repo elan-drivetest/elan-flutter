@@ -85,6 +85,16 @@ class CacheManagerImpl {
   Future<void> setHasSeenOnboarding() =>
       _cache.setBool(Key.hasSeenOnboarding.keyValue, true);
 
+  /// See [Key.pendingSignup]. Raw JSON; parse with `PendingSignup.decode`.
+  Future<String?> getPendingSignup() =>
+      _cache.getString(Key.pendingSignup.keyValue);
+
+  Future<void> setPendingSignup({required String rawJson}) =>
+      _cache.setString(Key.pendingSignup.keyValue, rawJson);
+
+  Future<void> clearPendingSignup() =>
+      _cache.remove(Key.pendingSignup.keyValue);
+
   /// See [Key.locationDisclosureAccepted].
   Future<bool> getLocationDisclosureAccepted() async =>
       (await _cache.getBool(Key.locationDisclosureAccepted.keyValue)) ?? false;

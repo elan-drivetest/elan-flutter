@@ -15,6 +15,10 @@ class ApiEndpoints {
       "/v1/auth/instructor/forgot/password/verify";
   static const String verifyOtpUrl = "/v1/auth/instructor/otp/verify";
   static const String resendOtpUrl = "/v1/auth/instructor/otp/resend";
+
+  /// Live signup email check (`?email=`). Public, throttled ~30/15min.
+  static const String instructorEmailStatusUrl =
+      "/v1/auth/instructor/email/status";
   static const String refreshCookieUrl = "/v1/auth/instructor/refresh";
   static const String confirmEmailUrl = "/v1/auth/email/confirm";
   static const String fileUploadUrl = "/v1/files/upload";

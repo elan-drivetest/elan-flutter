@@ -14,6 +14,7 @@ import 'package:dio/dio.dart' as _i361;
 import 'package:elan/core/cache/cache_manager.dart' as _i685;
 import 'package:elan/core/cache/cache_manager_impl.dart' as _i275;
 import 'package:elan/core/endpoints/api_endpoints.dart' as _i684;
+import 'package:elan/core/signup/pending_signup_store.dart' as _i825;
 import 'package:elan/data/api_service/auth_api_service.dart' as _i26;
 import 'package:elan/data/api_service/google_maps_api_service.dart' as _i522;
 import 'package:elan/data/api_service/i_auth_api_service.dart' as _i329;
@@ -58,6 +59,8 @@ import 'package:elan/presentation/bloc/direction_bloc/direction_bloc.dart'
     as _i643;
 import 'package:elan/presentation/bloc/earnings_summary_bloc/earnings_summary_bloc.dart'
     as _i21;
+import 'package:elan/presentation/bloc/email_check_cubit/email_check_cubit.dart'
+    as _i642;
 import 'package:elan/presentation/bloc/file_upload_bloc/file_upload_bloc.dart'
     as _i650;
 import 'package:elan/presentation/bloc/generate_referral_code_bloc/generate_referral_code_bloc.dart'
@@ -123,6 +126,8 @@ extension GetItInjectableX on _i174.GetIt {
         () => _i643.DirectionBloc(gh<_i354.DirectionRepository>()));
     gh.factory<_i134.RideRouteBloc>(
         () => _i134.RideRouteBloc(gh<_i354.DirectionRepository>()));
+    gh.lazySingleton<_i825.PendingSignupStore>(
+        () => _i825.PendingSignupStore(gh<_i275.CacheManagerImpl>()));
     gh.lazySingleton<_i361.Dio>(() => networkModule.dio(
           gh<_i557.PersistCookieJar>(),
           gh<_i589.CookieRefreshInterceptor>(),
@@ -169,12 +174,16 @@ extension GetItInjectableX on _i174.GetIt {
         () => _i244.StripeOnboardingBloc(gh<_i1010.UserRepository>()));
     gh.lazySingleton<_i1047.PublicRepository>(
         () => _i1047.IPublicRepository(gh<_i376.PublicApiService>()));
+    gh.factory<_i871.OtpVerificationBloc>(() => _i871.OtpVerificationBloc(
+          gh<_i47.AuthRepository>(),
+          gh<_i825.PendingSignupStore>(),
+        ));
+    gh.factory<_i794.RegistrationBloc>(() => _i794.RegistrationBloc(
+          gh<_i47.AuthRepository>(),
+          gh<_i825.PendingSignupStore>(),
+        ));
     gh.factory<_i816.ConfirmEmailBloc>(
         () => _i816.ConfirmEmailBloc(gh<_i47.AuthRepository>()));
-    gh.factory<_i871.OtpVerificationBloc>(
-        () => _i871.OtpVerificationBloc(gh<_i47.AuthRepository>()));
-    gh.factory<_i794.RegistrationBloc>(
-        () => _i794.RegistrationBloc(gh<_i47.AuthRepository>()));
     gh.factory<_i30.InstructorRideBloc>(() => _i30.InstructorRideBloc(
           gh<_i1010.UserRepository>(),
           gh<_i275.CacheManagerImpl>(),
@@ -183,6 +192,8 @@ extension GetItInjectableX on _i174.GetIt {
           gh<_i1010.UserRepository>(),
           gh<_i275.CacheManagerImpl>(),
         ));
+    gh.factory<_i642.EmailCheckCubit>(
+        () => _i642.EmailCheckCubit(gh<_i47.AuthRepository>()));
     gh.lazySingleton<_i506.PricingConfigRepository>(
         () => _i506.IPricingConfigRepository(
               gh<_i87.PricingConfigApiService>(),
