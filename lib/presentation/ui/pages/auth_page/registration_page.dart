@@ -443,8 +443,9 @@ class _RegistrationPageState extends State<RegistrationPage>
               onSuffixTap: () => setState(
                   () => _obscureConfirmPassword = !_obscureConfirmPassword),
               validator: (v) {
-                if (v == null || v.isEmpty)
+                if (v == null || v.isEmpty) {
                   return 'Please confirm your password';
+                }
                 if (v != _passwordController.text) {
                   _shakeController.forward(from: 0);
                   return 'Passwords do not match';
