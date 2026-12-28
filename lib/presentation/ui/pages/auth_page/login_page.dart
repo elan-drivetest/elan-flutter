@@ -54,6 +54,18 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  /// `context.go(login, extra: {email})` from a nested auth page reuses this
+  /// State (login sits under registration/OTP), so the prefill must be applied
+  /// here as well as in initState.
+  @override
+  void didUpdateWidget(covariant LoginPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final email = widget.initialEmail;
+    if (email != null && email != oldWidget.initialEmail) {
+      _emailController.text = email;
+    }
+  }
+
   @override
   void dispose() {
     _emailController.dispose();

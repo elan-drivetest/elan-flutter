@@ -103,6 +103,12 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _resendOtp();
       });
+    } else if (widget.resumed && _lastSentAt == null) {
+      // The record exists but no send was ever confirmed (register's SMS
+      // failed, too many codes, or the app died mid-resend). Don't claim a
+      // text went out.
+      _info = "We couldn't confirm a code was sent. Tap Resend to get one.";
+      _needsNewCode = true;
     } else if (widget.resumed &&
         _lastSentAt != null &&
         DateTime.now().difference(_lastSentAt!) >= PendingSignup.codeLifetime) {
@@ -206,8 +212,9 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
       builder: (ctx) => AlertDialog(
         title: const Text('Start over?'),
         content: const Text(
-          'We\'ll stop waiting for this code. You can sign up again with the '
-          'correct email and phone number.',
+          "We'll stop waiting for this code. To change your phone number, "
+          'sign up again with the same email. A number that is already on '
+          'another sign-up (e.g. one with a mistyped email) cannot be reused.',
         ),
         actions: [
           TextButton(
@@ -289,7 +296,12 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
           _needsNewCode = kind == OtpErrorKind.needsNewCode;
           _info = null;
         });
-        _pinController.clear();
+        // Only a wrong or dead code is worth wiping; after a network blip or
+        // throttle the same digits can simply be retried.
+        if (kind == OtpErrorKind.invalidCode ||
+            kind == OtpErrorKind.needsNewCode) {
+          _pinController.clear();
+        }
         if (kind == OtpErrorKind.invalidCode) _focusNode.requestFocus();
 
       case OtpVerificationStatus.resendSuccess:
@@ -424,7 +436,9 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
                   Text(
                     resending && _phoneHint == null
                         ? 'Sending a code to the phone on your account…'
-                        : 'Enter the 6-digit code we texted to $destination.',
+                        : _lastSentAt == null && widget.resumed
+                            ? 'Enter the 6-digit code sent to $destination.'
+                            : 'Enter the 6-digit code we texted to $destination.',
                     style: TextStyle(
                       fontSize: 16,
                       color: Colors.grey[600],
@@ -574,7 +588,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
                         key: const Key('otp_start_over'),
                         onPressed: verifying ? null : _startOver,
                         child: Text(
-                          'Wrong number or email? Start over',
+                          'Wrong details? Start over',
                           style: TextStyle(color: Colors.grey[700]),
                         ),
                       ),
